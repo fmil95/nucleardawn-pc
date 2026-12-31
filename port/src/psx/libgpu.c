@@ -84,14 +84,29 @@ static void set_texwindow(uint32_t w)
 
 /* ---- primitive decoding (GP0 command words) ------------------------------ */
 
+enum { PIC_DISP, PIC_DRAW, PIC_LIST };
+static int keep_picture(int kind, void *p); /* psx_pictures_begin */
+
+static int area_dx, area_dy; /* added to the drawing areas in a list, which were made for another buffer */
+static int between;          /* the primitive is one that tween.c moved: its corners may be farther out */
+static const uint32_t *made, *moved; /* its words as the game made them, and with other places */
+
 static int16_t sx(uint32_t w)
 {
+    if (between)
+    {
+        return (int16_t)w;
+    }
     /* 11-bit signed coordinates */
     return (int16_t)((int32_t)(w << 21) >> 21);
 }
 
 static int16_t sy(uint32_t w)
 {
+    if (between)
+    {
+        return (int16_t)(w >> 16);
+    }
     return (int16_t)((int32_t)((w >> 16) << 21) >> 21);
 }
 
@@ -186,7 +201,7 @@ static int cmd_polygon(const uint32_t *w)
     int quad = (op & 0x08) != 0;
     int textured = (op & 0x04) != 0;
     int n = quad ? 4 : 3;
-    GpuVertex v[4];
+    GpuVertex v[4], own[4]; /* own: for the size limit, as the game made it */
     int i, k = 0, exact = 0, fixed;
     PsxExact at[4], e;
     GpuState s;
@@ -205,6 +220,11 @@ static int cmd_polygon(const uint32_t *w)
             v[i].b = v[0].b;
         }
         set_xy(&v[i], w[k]);
+        own[i] = v[i];
+        if (between)
+        {
+            set_xy(&own[i], made[&w[k] - moved]);
+        }
         if (psx_exact_load(&w[k], w[k], &e))
         {
             v[i].ex = e.x + draw_ofs_x;
@@ -251,7 +271,7 @@ static int cmd_polygon(const uint32_t *w)
         trace_count(s.exact ? TR_EXACT : TR_ROUNDED, 1);
     }
     fixed = s.exact && (at[0].scale & PSX_EXACT_FIXED) && v[0].es > 0;
-    if (s.exact || poly_ok(&v[0], &v[1], &v[2]))
+    if (s.exact || poly_ok(&own[0], &own[1], &own[2]))
     {
         if (fixed)
         {
@@ -259,7 +279,7 @@ static int cmd_polygon(const uint32_t *w)
         }
         render_triangle(&s, &v[0], &v[1], &v[2]);
     }
-    if (quad && (s.exact || poly_ok(&v[1], &v[2], &v[3])))
+    if (quad && (s.exact || poly_ok(&own[1], &own[2], &own[3])))
     {
         if (fixed)
         {
@@ -376,16 +396,16 @@ static void cmd_env(uint32_t w)
             set_texwindow(w);
             break;
         case 0xE3:
-            st.clip_x0 = w & 0x3FF;
-            st.clip_y0 = (w >> 10) & psx_vram_ymask;
+            st.clip_x0 = (w & 0x3FF) + area_dx;
+            st.clip_y0 = ((w >> 10) & psx_vram_ymask) + area_dy;
             break;
         case 0xE4:
-            st.clip_x1 = w & 0x3FF;
-            st.clip_y1 = (w >> 10) & psx_vram_ymask;
+            st.clip_x1 = (w & 0x3FF) + area_dx;
+            st.clip_y1 = ((w >> 10) & psx_vram_ymask) + area_dy;
             break;
         case 0xE5:
-            draw_ofs_x = (int32_t)(w << 21) >> 21;
-            draw_ofs_y = (int32_t)((w >> 11) << 21) >> 21;
+            draw_ofs_x = ((int32_t)(w << 21) >> 21) + area_dx;
+            draw_ofs_y = ((int32_t)((w >> 11) << 19) >> 19) + area_dy;
             break;
         case 0xE6:
             st.set_mask = w & 1;
@@ -420,7 +440,7 @@ static void run_commands(const uint32_t *w, int len)
             uint32_t c = w[i];
             int x = w[i + 1] & 0x3F0, y = (w[i + 1] >> 16) & 0x1FF;
             int wd = ((w[i + 2] & 0x3FF) + 15) & ~15, ht = (w[i + 2] >> 16) & 0x1FF;
-            render_fill(x, y, wd, ht,
+            render_fill(x + area_dx, y + area_dy, wd, ht,
                         (uint16_t)(((c >> 3) & 0x1F) | (((c >> 11) & 0x1F) << 5) | (((c >> 19) & 0x1F) << 10)));
             i += 3;
         }
@@ -483,11 +503,49 @@ void DrawPrim(void *p)
 }
 
 
+/* What the game does to show a picture and draw the next is kept, from psx_pictures_begin to psx_pictures_end. */
+#define MAX_PIC 64
+static struct
+{
+    int kind;
+    DISPENV disp;
+    DRAWENV draw;
+    u_long *list;
+} pic[MAX_PIC];
+static int num_pic, pic_keeping;
+
+static int keep_picture(int kind, void *p)
+{
+    if (!pic_keeping || num_pic == MAX_PIC)
+    {
+        return 0;
+    }
+    pic[num_pic].kind = kind;
+    if (kind == PIC_DISP)
+    {
+        pic[num_pic].disp = *(DISPENV *)p;
+    }
+    else if (kind == PIC_DRAW)
+    {
+        pic[num_pic].draw = *(DRAWENV *)p;
+    }
+    else
+    {
+        pic[num_pic].list = p;
+    }
+    num_pic++;
+    return 1;
+}
+
 void DrawOTag(u_long *p)
 {
     P_TAG *t = (P_TAG *)p, *ahead = t;
     int guard = 0, near_by = 0; /* how far on `ahead` is */
 
+    if (keep_picture(PIC_LIST, p))
+    {
+        return;
+    }
     psx_draw_finish();
     if (psx_trace_on)
     {
@@ -530,6 +588,227 @@ void DrawOTag(u_long *p)
     psx_gpu_frame_drawn();
 }
 
+/* DrawOTag for the picture half a step before the one that p is of (tween.c) */
+static void draw_between(u_long *p)
+{
+    P_TAG *t = (P_TAG *)p;
+    uint32_t words[256];
+
+    render_list(1);
+    for (;;)
+    {
+        const uint32_t *own = (const uint32_t *)t + 1;
+
+        if (t->len != 0)
+        {
+            memcpy(words, own, t->len * 4);
+            if (psx_tween_prim(t, words, t->len))
+            {
+                if (psx_exact_draw)
+                {
+                    psx_tween_exact(t, own, words, t->len, 1);
+                }
+                made = own;
+                moved = words;
+                between = 1;
+                run_commands(words, t->len);
+                between = 0;
+            }
+            else
+            {
+                run_commands(own, t->len);
+            }
+        }
+        if (t->addr == PSX_PRIM_END)
+        {
+            break;
+        }
+        t = (P_TAG *)nextPrim(t);
+    }
+    render_list(0);
+}
+
+/*
+ * The pictures with 60 a second. There are three buffers: while one is on the
+ * screen, the next step's two pictures are drawn in the others, at once, and the
+ * vertical blanks show them. So a step may take as long as it did, and what it
+ * puts in VRAM is not seen before its own picture.
+ */
+static int pic_own, pic_between;
+static int pic_front = -1;             /* the buffer on the screen, -1: one of the game's */
+static int pic_half = -1, pic_last = -1; /* those to be shown yet: the one in between, and the step's own */
+static int pic_alone; /* the last one needs no other step to be shown: it is at the blank after the other */
+static int pic_cover; /* psx_pictures_cover, for this step */
+static DISPENV pic_disp;
+
+static void show_picture(int i)
+{
+    int x, y;
+
+    psx_wide_buffer(i, &x, &y);
+    disp = pic_disp;
+    disp.disp.x = x;
+    disp.disp.y = y;
+    pic_front = i;
+    if (psx_trace_on)
+    {
+        psx_disp_time = psx_time();
+    }
+}
+
+/* At each vertical blank, while the game is stopped. */
+void psx_gpu_vblank(void)
+{
+    int next = pic_half >= 0 ? pic_half : pic_alone ? pic_last : -1;
+
+    if (next >= 0)
+    {
+        show_picture(next);
+        if (next == pic_half)
+        {
+            pic_half = -1;
+        }
+        else
+        {
+            pic_last = -1;
+        }
+        psx_display_switched();
+    }
+}
+
+void psx_pictures_cover(void)
+{
+    pic_cover = 1;
+}
+
+void psx_pictures_over(void)
+{
+    pic_half = -1;
+    pic_alone = 0;
+}
+
+void psx_pictures_begin(int own, int in_between)
+{
+    pic_own = own && psx_fps60;
+    pic_between = in_between;
+    pic_keeping = pic_own;
+    num_pic = 0;
+    if (!pic_own)
+    {
+        pic_front = pic_half = pic_last = -1;
+        pic_alone = 0;
+    }
+}
+
+/* draws what was kept in buffer i */
+static void draw_picture(int i, int half)
+{
+    int k, x, y, first = 1, whole = 0;
+
+    psx_wide_buffer(i, &x, &y);
+    for (k = 0; k < num_pic; k++)
+    {
+        if (pic[k].kind == PIC_DRAW)
+        {
+            DRAWENV env = pic[k].draw;
+
+            if (first)
+            {
+                /* the first is that of all the picture */
+                area_dx = x - env.clip.x;
+                area_dy = y - env.clip.y;
+                first = 0;
+                whole = half && pic_cover && env.isbg;
+            }
+            env.clip.x += area_dx;
+            env.clip.y += area_dy;
+            env.ofs[0] += area_dx;
+            env.ofs[1] += area_dy;
+            PutDrawEnv(&env);
+            if (whole)
+            {
+                /* where nothing is drawn there is the last picture, and not a hole */
+                RECT area;
+                int fx, fy;
+
+                psx_wide_buffer(pic_front, &fx, &fy);
+                setRECT(&area, fx, fy, env.clip.w, env.clip.h);
+                MoveImage(&area, x, y);
+                whole = 0;
+            }
+        }
+        else if (pic[k].kind == PIC_LIST)
+        {
+            if (half)
+            {
+                draw_between(pic[k].list);
+            }
+            else
+            {
+                DrawOTag(pic[k].list);
+            }
+        }
+    }
+    area_dx = area_dy = 0;
+}
+
+void psx_pictures_end(void)
+{
+    int i, k, other[2], n = 0;
+
+    if (!pic_keeping)
+    {
+        return;
+    }
+    pic_keeping = 0;
+    for (k = 0; k < num_pic; k++)
+    {
+        if (pic[k].kind == PIC_DISP)
+        {
+            pic_disp = pic[k].disp;
+        }
+    }
+    if (pic_front < 0)
+    {
+        for (i = 0; i < 3; i++)
+        {
+            RECT area;
+            int x, y;
+
+            psx_wide_buffer(i, &x, &y);
+            setRECT(&area, x, y, psx_wide_width(), 240);
+            ClearImage(&area, 0, 0, 0);
+        }
+        pic_last = 0;
+    }
+    /* the last step's own is shown from now on, if it is not yet */
+    i = pic_last >= 0 ? pic_last : pic_front;
+    pic_half = pic_last = -1;
+    show_picture(i);
+    disp_switch_time = psx_time();
+    disp_switch_pending = 1;
+    psx_exact_frame();
+    for (i = 0; i < 3; i++)
+    {
+        if (i != pic_front)
+        {
+            other[n++] = i;
+        }
+    }
+    if (pic_between)
+    {
+        draw_picture(other[0], 1);
+        psx_gpu_frame_drawn();
+    }
+    draw_picture(other[1], 0);
+    drawsync_pending = 1;
+    psx_gpu_frame_drawn();
+    pic_half = pic_between ? other[0] : -1;
+    pic_last = other[1];
+    pic_alone = pic_between;
+    pic_cover = 0;
+}
+
 void DrawOTagEnv(u_long *p, DRAWENV *env)
 {
     PutDrawEnv(env);
@@ -567,6 +846,10 @@ static DRAWENV cur_draw;
 
 DRAWENV *PutDrawEnv(DRAWENV *env)
 {
+    if (keep_picture(PIC_DRAW, env))
+    {
+        return env;
+    }
     psx_draw_finish();
     cur_draw = *env;
     st.clip_x0 = env->clip.x;
@@ -597,6 +880,10 @@ DRAWENV *GetDrawEnv(DRAWENV *env)
 
 DISPENV *PutDispEnv(DISPENV *env)
 {
+    if (keep_picture(PIC_DISP, env))
+    {
+        return env;
+    }
     psx_draw_finish();
     disp = *env;
     disp_switch_time = psx_time();
@@ -905,14 +1192,14 @@ void SetDrawArea(DR_AREA *p, RECT *r)
     int x1 = r->x + r->w - 1, y1 = r->y + r->h - 1;
 
     setlen(p, 2);
-    p->code[0] = 0xE3000000 | ((r->y & 0x3FF) << 10) | (r->x & 0x3FF);
-    p->code[1] = 0xE4000000 | ((y1 & 0x3FF) << 10) | (x1 & 0x3FF);
+    p->code[0] = 0xE3000000 | ((r->y & psx_vram_ymask) << 10) | (r->x & 0x3FF);
+    p->code[1] = 0xE4000000 | ((y1 & psx_vram_ymask) << 10) | (x1 & 0x3FF);
 }
 
 void SetDrawOffset(DR_OFFSET *p, u_short *ofs)
 {
     setlen(p, 2);
-    p->code[0] = 0xE5000000 | ((ofs[1] & 0x7FF) << 11) | (ofs[0] & 0x7FF);
+    p->code[0] = 0xE5000000 | ((ofs[1] & 0x1FFF) << 11) | (ofs[0] & 0x7FF);
     p->code[1] = 0;
 }
 

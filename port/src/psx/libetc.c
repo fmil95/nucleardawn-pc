@@ -12,6 +12,7 @@ void psx_etc_vblank(void)
 {
     int i;
 
+    psx_gpu_vblank();
     if (vsync_cb != NULL)
     {
         vsync_cb();

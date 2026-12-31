@@ -1,6 +1,6 @@
 /*
  * wide.c: Hor+. While a stage is played the two pictures are wider than the PS1's
- * 320 pixels, and are in VRAM of their own below the PS1's (psx_wide_buffer).
+ * 320 pixels, and are (with 60 FPS too, when they are three) in VRAM of their own below the PS1's (psx_wide_buffer).
  *
  * The game puts everything around the middle of the picture, so only what
  * covers all of it (WIDE_X and so on in nd_pc.h) and what decides what is in
@@ -18,12 +18,15 @@ extern void nd_screen_changed(void); /* decomp: draw_screen.cpp */
 
 int nd_side;      /* pixels more at each side in a stage, 0: no Hor+ */
 int nd_wide;      /* the wide pictures are the ones in use */
+int nd_movie;
+int nd_seen_more; /* pixels around the picture that are drawn too, with 60 FPS */
 int nd_wide_next; /* the next Screen is over the game: as wide as it */
 
 void nd_wide_start(void)
 {
     nd_side = (psx_wide_width() - 320) / 2;
-    nd_wide = nd_wide_next = 0;
+    nd_wide = nd_wide_next = nd_movie = 0;
+    nd_seen_more = psx_tween_on() ? 64 : 0;
 }
 
 /* 1: the wide pictures from now on, 0: the PS1's */
@@ -33,7 +36,7 @@ void nd_wide_set(int on)
     RECT area;
     int i, x, y;
 
-    if (nd_side == 0 || nd_wide == on)
+    if ((nd_side == 0 && !psx_tween_on()) || nd_wide == on)
     {
         return;
     }

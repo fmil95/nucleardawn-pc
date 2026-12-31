@@ -1045,12 +1045,55 @@ static int is_dirty(int x, int y, int w, int h)
     return 0;
 }
 
-/* Brings the copy primitives sample from up to date. */
-static void sync_read(void)
+/* Brings the copy primitives sample from up to date: what was drawn in the PS1's own VRAM, and below it, where the
+ * wide pictures are and little is ever read, only the lines from y on. All of it at once is 100 MB at 5x. */
+static void sync_read(int y, int h)
 {
+    int rows = (psx_vram_h + 31) >> 5, by, end, bx, to, first = (y & psx_vram_ymask) >> 5, last = ((y & psx_vram_ymask) + h - 1) >> 5;
+
     flush();
-    copy_vram();
-    memset(dirty, 0, sizeof(dirty));
+    if (samples > 1)
+    {
+        copy_vram();
+        memset(dirty, 0, sizeof(dirty));
+        return;
+    }
+    for (by = 0; by < rows; by = end)
+    {
+        uint32_t bits = dirty[by];
+
+        end = by + 1;
+        if (bits == 0 || (by >= 16 && (by < first || by > last)))
+        {
+            continue;
+        }
+        while (end < rows && dirty[end] == bits && (end < 16 || (end >= first && end <= last)))
+        {
+            end++;
+        }
+        for (bx = 0; bx < 32; bx = to)
+        {
+            to = bx + 1;
+            if (bits >> bx & 1)
+            {
+                D3D11_BOX box;
+
+                while (to < 32 && (bits >> to & 1))
+                {
+                    to++;
+                }
+                box.left = bx * 32 * scale;
+                box.right = to * 32 * scale;
+                box.top = by * 32 * scale;
+                box.bottom = (end * 32 < psx_vram_h ? end * 32 : psx_vram_h) * scale;
+                box.front = 0;
+                box.back = 1;
+                ID3D11DeviceContext_CopySubresourceRegion(ctx, (ID3D11Resource *)read_tex, 0, box.left, box.top, 0,
+                                                          (ID3D11Resource *)vram_tex, 0, &box);
+            }
+        }
+        memset(&dirty[by], 0, (end - by) * sizeof(dirty[0]));
+    }
 }
 
 /* All of VRAM for a pass to read: itself, or its copy when it is multisampled. */
@@ -1063,7 +1106,7 @@ static ID3D11ShaderResourceView *whole_vram(void)
     }
     if (is_dirty(0, 0, 1024, psx_vram_h))
     {
-        sync_read();
+        sync_read(0, psx_vram_h);
     }
     return read_srv;
 }
@@ -1091,7 +1134,7 @@ static void need_texels(const GpuState *st, int u0, int u1, int v0, int v1)
     }
     if (stale)
     {
-        sync_read();
+        sync_read(st->tpage_y + v0, v1 - v0 + 1);
     }
 }
 
@@ -2000,7 +2043,7 @@ void d3d_move(int sx, int sy, int dx, int dy, int w, int h)
     flush();
     if (is_dirty(sx, sy, w > 1024 ? 1024 : w, h > psx_vram_h ? psx_vram_h : h))
     {
-        sync_read();
+        sync_read(sy, h > psx_vram_h ? psx_vram_h : h);
     }
     memset(&c, 0, sizeof(c));
     c.rect[0] = dx - sx;

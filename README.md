@@ -23,7 +23,9 @@ included here.
 - Stable 3D, with Direct3D 11: models do not shake and textures do not bend, as the corners of
   the polygons keep the fraction of a pixel and the depth that the PlayStation dropped. The far
   scenery outdoors, which the game places by itself, still moves by whole pixels.
-- The launcher shows 60 FPS, bilinear scaling and filtering, antialiasing, Skip Intros and
+- 60 FPS: the game still counts 30 steps a second, so its speed is the same, and a picture is drawn
+  halfway between every two of them. FPS Limit in the launcher goes back to 30.
+- The launcher shows bilinear scaling and filtering, antialiasing, Skip Intros and
   Level, but they cannot be chosen: the game does not have them yet.
 
 Two parts of the PlayStation are still emulated, each behind an interface of its own, to be

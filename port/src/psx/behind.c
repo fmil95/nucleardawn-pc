@@ -1,7 +1,7 @@
 /*
  * behind.c: a thread that draws a picture while the game makes the next.
  *
- * Only with 60 pictures a second (not made yet for this game; psx_show). Nothing else is
+ * Only with 60 pictures a second (psx_show, which this game does not use: libgpu.c has psx_pictures). Nothing else is
  * different for the game: what it asks of the GPU meanwhile waits until the
  * picture is done or, when it is only a move in VRAM, is done after it.
  */

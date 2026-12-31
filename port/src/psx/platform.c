@@ -301,6 +301,12 @@ static void wide_init(void)
 {
     int w = res_w, h = res_h;
 
+    if (psx_fps60)
+    {
+        /* three pictures of their own (libgpu.c) */
+        psx_vram_h = 1008;
+        psx_vram_ymask = 1023;
+    }
     if (!horplus)
     {
         return;
@@ -322,7 +328,8 @@ static void wide_init(void)
     psx_wide_w = w > 960 ? 960 : w;
     /* the two buffers side by side when they fit, else one above the other */
     psx_vram_h = psx_wide_w <= 512 ? 768 : 1008;
-    psx_vram_ymask = 1023;
+    psx_vram_h += psx_fps60 ? psx_wide_w <= 512 ? 240 : 256 : 0;
+    psx_vram_ymask = psx_vram_h > 1024 ? 2047 : 1023;
     psx_log("hor+: a view of %dx240\n", psx_wide_w);
 }
 
@@ -335,8 +342,8 @@ PSXAPI void psx_wide_buffer(int i, int *x, int *y)
 {
     int side = psx_wide_w <= 512;
 
-    *x = side ? i * 512 : 0;
-    *y = 512 + (side ? 0 : i * 256);
+    *x = side ? (i & 1) * 512 : 0;
+    *y = 512 + (side ? i / 2 : i) * 256;
 }
 
 void psx_fit(int cw, int ch, int w, int h, int *vx, int *vy, int *vw, int *vh)
@@ -1325,6 +1332,7 @@ PSXAPI int psx_main(int argc, char **argv, void (*game)(void), void *image)
     /* Not there yet for this game, whatever nucleardawn.ini says: the launcher does not let them be chosen */
     psx_opt_bilinear = psx_opt_filter = 0;
     psx_opt_antialias = 0;
+    psx_fps60 = psx_setting("fps_limit", 60) >= 60;
     wide_init();
     if (render_scale <= 0)
     {
@@ -1333,7 +1341,6 @@ PSXAPI int psx_main(int argc, char **argv, void (*game)(void), void *image)
         render_scale = (h + 239) / 240;
     }
     psx_exact_draw = render_init(render_hw, render_scale) && psx_exact_draw; /* the software renderer has no use for it */
-    psx_fps60 = 0; /* nor is this */
     psx_exact_on = psx_exact_draw || psx_fps60; /* pictures between steps move what was drawn */
     if (psx_exact_on)
     {

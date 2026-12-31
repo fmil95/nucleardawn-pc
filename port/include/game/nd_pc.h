@@ -77,7 +77,8 @@ extern __declspec(align(16)) unsigned char nd_io[0x2000];
 #ifdef __cplusplus
 extern "C" {
 #endif
-extern int nd_side, nd_wide, nd_wide_next;
+extern int nd_side, nd_wide, nd_wide_next, nd_seen_more;
+extern int nd_movie; /* a movie is on, which draws in the PS1's buffers by itself */
 void nd_wide_start(void);
 void nd_wide_set(int on);
 void nd_wide_place(int n, short *x, short *y);
@@ -90,6 +91,8 @@ void nd_exact_place(int x, int y, int z); /* stable.c */
 #define WIDE_X(x)   ((x) < 0 ? (x) - nd_side : (x) + nd_side)
 #define WIDE_XY(xy) ((((unsigned int)(xy)) & 0xFFFF0000u) | (WIDE_X((short)(xy)) & 0xFFFF))
 #define WIDE_W(w)   ((w) + 2 * nd_side)
+/* how far out of the picture is still drawn: the one half a step back sees some of it */
+#define SEEN_MORE   nd_seen_more
 /* the same for what is only at a side, and is in the screens that are 320 wide too */
 #define SIDE_X(x)   (nd_wide ? WIDE_X(x) : (x))
 /* how near the camera turns to the ends (min, max) of what is drawn around a room */
@@ -97,6 +100,9 @@ void nd_exact_place(int x, int y, int z); /* stable.c */
 /* Stable 3D: a corner that the GTE made was copied, its exact place goes along (exact.c) */
 #define KEEP_XY(to, from) psx_exact_copy(&(to), &(from))
 
+/* 60 FPS: what goes into an ordering table is known by who puts it there (tween.c) */
+#undef addPrim
+#define addPrim(ot, p) (((P_TAG*)(p))->addr = getaddr(ot)), (((P_TAG*)(ot))->addr = psx_tween_link(p))
 #define IS_OFFSET(value)  ((unsigned int)(value) < 0x400000u) /* the program begins there */
 
 #define __attribute__(x)

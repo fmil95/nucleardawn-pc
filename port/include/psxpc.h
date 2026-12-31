@@ -39,7 +39,36 @@ PSXAPI void psx_spu_transfer(int to_game, void *ram, unsigned int size, unsigned
 
 /* Hor+ (display=horplus): the width of the picture of a 3D view, 320 without it, and where its two buffers are. */
 PSXAPI int psx_wide_width(void);
-PSXAPI void psx_wide_buffer(int i, int *x, int *y);
+PSXAPI void psx_wide_buffer(int i, int *x, int *y); /* and a third one with 60 pictures a second */
+
+/* 60 pictures a second (tween.c). These do nothing without them. */
+PSXAPI int psx_tween_on(void);
+/* the program's memory, and the PS1's scratchpad in it */
+PSXAPI void psx_tween_memory(const void *image, unsigned int size, const void *scratch);
+/* Around the making of a step's picture. */
+PSXAPI void psx_tween_begin(void);
+PSXAPI void psx_tween_end(void);
+/* What comes is not what was there before: no picture between the two. */
+PSXAPI void psx_tween_stop(void);
+/* The camera from here on: a MATRIX, and its place. */
+PSXAPI void psx_tween_view(const void *matrix, const long *place);
+/* A task (or a thing) is about to draw. */
+PSXAPI void psx_tween_task(const void *task);
+/* One was made. */
+PSXAPI void psx_tween_new(const void *task);
+/* The game put a corner on the screen by itself, as far as the sky; h: the projection's. */
+PSXAPI void psx_tween_far(unsigned int xy, int h);
+/* The link of a primitive that goes into an ordering table. */
+PSXAPI unsigned int psx_tween_link(const void *prim);
+/* Around what the game does to show a picture and draw the next (PutDispEnv, PutDrawEnv, DrawOTag), made
+ * for its two buffers: they go to three others. own: 0: they do not, for a screen that draws in the
+ * PS1's by itself; between: there is one more between the last and this. */
+PSXAPI void psx_pictures_begin(int own, int between);
+PSXAPI void psx_pictures_end(void);
+/* The next one covers all of its area, but the one in between may see past the end of what was made for it. */
+PSXAPI void psx_pictures_cover(void);
+/* The game draws over the one that is on the screen: the one in between does not come. */
+PSXAPI void psx_pictures_over(void);
 
 /* The number after `key=` in nucleardawn.ini, or `fallback`. */
 PSXAPI int psx_setting(const char *key, int fallback);
@@ -81,7 +110,7 @@ PSXAPI void psx_exact_ldtr(const void *m, const void *v);
 PSXAPI float psx_exact_depth(const void *p);
 /* Whether the word at p has an exact position. */
 PSXAPI int psx_exact_has(const void *p);
-/* For the pictures between two of the game's steps (60 FPS, not made yet). To the
+/* For the pictures between two of the game's steps (60 FPS). To the
  * translation loaded: a fraction of a unit, in 4096ths. */
 PSXAPI void psx_exact_addtr(float x, float y, float z);
 /* What the camera's move does to a place on the screen whose depth is known:

@@ -10,11 +10,12 @@
  *   resolution=WIDTHxHEIGHT@HZ
  *   renderer=software | hardware
  *   scale=0 (auto) | 1..8: the hardware renderer's internal resolution
+ *   fps_limit=30 | 60: with 60, a picture between every two of the game's own
  *   stable_geometry=0 | 1: exact vertices and textures in perspective, with the hardware renderer
  * and those of the controls (controls.c, ../psx/binds.c).
  *
  * Shown but not to be chosen, since the game cannot do them yet (platform.c):
- * 60 FPS, bilinear scaling and filtering, antialiasing, skipping the intros and
+ * bilinear scaling and filtering, antialiasing, skipping the intros and
  * starting in a level. They are not written either, so that they get their defaults when
  * they are there.
  * Every other line of the file is kept as it is.
@@ -217,7 +218,8 @@ static int ini_save(const char *disc, const char *display, const char *resolutio
             if (strncmp(line, "disc=", 5) == 0 || strncmp(line, "display=", 8) == 0 || strncmp(line, "resolution=", 11) == 0 ||
                 strncmp(line, "renderer=", 9) == 0 || strncmp(line, "scale=", 6) == 0 ||
                 strncmp(line, "dither=", 7) == 0 ||
-                strncmp(line, "vsync=", 6) == 0 || strncmp(line, "stable_geometry=", 16) == 0)
+                strncmp(line, "vsync=", 6) == 0 || strncmp(line, "stable_geometry=", 16) == 0 ||
+                strncmp(line, "fps_limit=", 10) == 0)
             {
                 continue;
             }
@@ -245,8 +247,10 @@ static int ini_save(const char *disc, const char *display, const char *resolutio
     {
         fprintf(f, "disc=%s\n", disc);
     }
-    fprintf(f, "display=%s\nresolution=%s\nrenderer=%s\nscale=%s\ndither=%d\nvsync=%d\nstable_geometry=%d\n", display,
-            resolution, renderer, scale_key, checked(dither_check), checked(vsync_check), checked(stable_check));
+    fprintf(f, "display=%s\nresolution=%s\nrenderer=%s\nscale=%s\ndither=%d\nvsync=%d\nstable_geometry=%d\nfps_limit=%s\n",
+            display,
+            resolution, renderer, scale_key, checked(dither_check), checked(vsync_check), checked(stable_check),
+            fps_keys[SendMessageA(fps_box, CB_GETCURSEL, 0, 0) == 1]);
     fclose(f);
     return 1;
 }
@@ -288,7 +292,6 @@ static void update_enabled(void)
     EnableWindow(scale_box, SendMessageA(renderer_box, CB_GETCURSEL, 0, 0) == 1);
     EnableWindow(stable_check, SendMessageA(renderer_box, CB_GETCURSEL, 0, 0) == 1);
     /* not there yet, with any renderer */
-    EnableWindow(fps_box, FALSE);
     EnableWindow(scaling_box, FALSE);
     EnableWindow(filter_box, FALSE);
     EnableWindow(antialias_box, FALSE);
@@ -368,8 +371,8 @@ static void fill_controls(void)
     ini_get("scale", value, sizeof(value));
     SendMessageA(scale_box, CB_SETCURSEL, find_key(scale_keys, 9, value, 0), 0); /* default: auto */
 
+    fill_box(fps_box, fps_names, fps_keys, 2, "fps_limit", "60");
     /* what these will have, on what the game does now: keys that nucleardawn.ini never has */
-    fill_box(fps_box, fps_names, fps_keys, 2, "", "30");
     fill_box(scaling_box, scaling_names, scaling_keys, 2, "", "nearest");
     fill_box(filter_box, filter_names, filter_keys, 2, "", "off");
     fill_box(antialias_box, antialias_names, antialias_keys, 4, "", "0");

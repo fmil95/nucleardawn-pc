@@ -40,6 +40,7 @@ typedef struct
     uint32_t flag;
     PsxExact exact[3]; /* SXY0..2 before rounding (exact.c) */
     int scale;         /* psx_exact_scale */
+    const void *from[3]; /* where V0..2 were read from, or NULL (tween.c) */
     int tr_rest[3];    /* what the translation lost to rounding, in 4096ths (psx_exact_ldtr) */
 } Gte;
 
@@ -358,6 +359,16 @@ static __forceinline void rtp(int i, int sf, int last)
         e->scale = g.scale;
         e->ok = 1;
     }
+    if (psx_tween_rec)
+    {
+        double at[3];
+
+        for (r = 0; r < 3; r++)
+        {
+            at[r] = g.tr[r] + (p[r][0] + p[r][1] + p[r][2] + g.tr_rest[r]) / 4096.0;
+        }
+        psx_tween_point(at, sxy_word(2), g.rt, g.tr, g.h, g.ofx / 65536.0, g.ofy / 65536.0, g.from[i], &g.exact[2]);
+    }
     if (last)
     {
         int64_t m0 = (int64_t)g.dqb + (int64_t)g.dqa * div;
@@ -608,6 +619,7 @@ void psx_gte_op(unsigned long cmd)
 static void load_v(int i, const void *p)
 {
     const int16_t *s = (const int16_t *)p;
+    g.from[i] = p;
     g.v[i][0] = s[0];
     g.v[i][1] = s[1];
     g.v[i][2] = s[2];
@@ -649,6 +661,7 @@ void psx_gte_ldv01c(const void *v)
 void psx_gte_llv0(const void *v)
 {
     const int32_t *l = (const int32_t *)v;
+    g.from[0] = v;
     g.v[0][0] = (int16_t)l[0];
     g.v[0][1] = (int16_t)l[1];
     g.v[0][2] = (int16_t)l[2];
@@ -1064,7 +1077,7 @@ void psx_exact_middle(const void *a, const void *b)
 void psx_gte_init(void)
 {
     memset(&g, 0, sizeof(g));
-    g.scale = PSX_EXACT_WORLD;
+    g.scale = 0; /* nothing hides anything by its depth: the order of the game's own lists is right */
     init_unr();
     g.zsf3 = 0x155;
     g.zsf4 = 0x100;
@@ -1150,6 +1163,7 @@ void psx_gte_mtc2(int r, unsigned long v)
     switch (r)
     {
         case 0: case 2: case 4:
+            g.from[r / 2] = NULL;
             g.v[r / 2][0] = (int16_t)v;
             g.v[r / 2][1] = (int16_t)(v >> 16);
             break;
