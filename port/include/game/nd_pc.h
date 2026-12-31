@@ -78,6 +78,7 @@ extern __declspec(align(16)) unsigned char nd_io[0x2000];
 extern "C" {
 #endif
 extern int nd_side, nd_wide, nd_wide_next, nd_seen_more;
+extern int nd_turning; /* the main menu's picture was drawn, which turns: it has 60 pictures a second too */
 extern int nd_movie; /* a movie is on, which draws in the PS1's buffers by itself */
 void nd_wide_start(void);
 void nd_wide_set(int on);
@@ -85,6 +86,16 @@ void nd_wide_place(int n, short *x, short *y);
 void nd_wide_area(int n, RECT *area);
 int nd_wide_edge(int min, int max);
 void nd_exact_place(int x, int y, int z); /* stable.c */
+/* What the camera's angles, whole numbers, are short of. */
+extern double nd_turn_rest[3];
+extern const short* nd_view_angles; /* those of the next view or panorama, or NULL: nd_turn_rest is not of its angles */
+/* What is projected from now on is turned by it. m: the matrix made of the angles, from the level to the camera. */
+void nd_turn_view(const MATRIX* m);
+/* the same for a panorama that is itself turned by back, until the end of it */
+void nd_turn_panorama(const MATRIX* m, const short* angles, const short* back);
+void nd_turn_panorama_end(void);
+/* ratan2, and what it is short of */
+long nd_ratan2(long y, long x, double* rest);
 #ifdef __cplusplus
 }
 #endif

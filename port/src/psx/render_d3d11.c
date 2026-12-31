@@ -1293,8 +1293,8 @@ static int clip_box(const GpuState *st, int *x0, int *y0, int *x1, int *y1)
 
 /* Models do not always meet to the last bit: a corner of one may lie on another's
  * edge, rounded to a whole unit. Moves the edges of an exact triangle out by about
- * a unit, so that nothing shows between them. */
-#define GROW_UNIT 220.0f /* a unit's size on the screen at a depth of 1 */
+ * half a unit, so that nothing shows between them. */
+#define GROW_UNIT 110.0f /* half a unit's size on the screen at a depth of 1 */
 #define GROW_MAX 1.0f   /* of the PS1's pixels */
 #define TURN(v) _mm_shuffle_ps(v, v, _MM_SHUFFLE(3, 0, 2, 1)) /* each corner's next one */
 #define BACK(v) _mm_shuffle_ps(v, v, _MM_SHUFFLE(3, 1, 0, 2)) /* and the one before */
@@ -1322,7 +1322,7 @@ static void grow(Vtx *o)
     py = BACK(ny);
     by = _mm_min_ps(_mm_max_ps(_mm_div_ps(_mm_set1_ps(GROW_UNIT), z), _mm_set1_ps(0.5f / scale)), _mm_set1_ps(GROW_MAX));
     d = _mm_add_ps(_mm_set1_ps(1), _mm_add_ps(_mm_mul_ps(px, nx), _mm_mul_ps(py, ny)));
-    d = _mm_div_ps(by, _mm_max_ps(d, _mm_set1_ps(0.25f))); /* a sharp corner does not go far */
+    d = _mm_div_ps(by, _mm_max_ps(d, _mm_set1_ps(1))); /* a sharp corner does not go further than a square one, or it would be a spike */
     _mm_storeu_ps(move, _mm_add_ps(x, _mm_mul_ps(_mm_add_ps(px, nx), d)));
     o[0].x = move[0];
     o[1].x = move[1];

@@ -42,6 +42,11 @@ typedef struct
     int scale;         /* psx_exact_scale */
     const void *from[3]; /* where V0..2 were read from, or NULL (tween.c) */
     int tr_rest[3];    /* what the translation lost to rounding, in 4096ths (psx_exact_ldtr) */
+    int ir_rest[3];    /* the same of the vector in IR1..3 */
+    int mac_rest[3];   /* and of MAC1..3, when they are a place that the matrix moved: */
+    int mac_moved;
+    double fine[3][3]; /* what the rounded angles of the camera are short of (psx_exact_turn) */
+    int fine_on;
 } Gte;
 
 static Gte g;
@@ -296,6 +301,20 @@ static __forceinline int32_t mac_shifted(int n, int32_t tr, int32_t a, int32_t b
     return v;
 }
 
+static __forceinline void fine_turn(double v[3])
+{
+    if (g.fine_on)
+    {
+        double x = v[0], y = v[1], z = v[2];
+        int r;
+
+        for (r = 0; r < 3; r++)
+        {
+            v[r] = g.fine[r][0] * x + g.fine[r][1] * y + g.fine[r][2] * z;
+        }
+    }
+}
+
 static __forceinline void rtp(int i, int sf, int last)
 {
     int32_t x = g.v[i][0], y = g.v[i][1], z = g.v[i][2];
@@ -352,6 +371,7 @@ static __forceinline void rtp(int i, int sf, int last)
         {
             m[r] = g.tr[r] * 4096.0 + p[r][0] + p[r][1] + p[r][2] + g.tr_rest[r];
         }
+        fine_turn(m);
         if (m[2] > -64 && m[2] < 64)
         {
             m[2] = m[2] < 0 ? -64 : 64;
@@ -372,6 +392,7 @@ static __forceinline void rtp(int i, int sf, int last)
         {
             at[r] = g.tr[r] + (p[r][0] + p[r][1] + p[r][2] + g.tr_rest[r]) / 4096.0;
         }
+        fine_turn(at);
         psx_tween_point(at, sxy_word(2), g.rt, g.tr, g.h, g.ofx / 65536.0, g.ofy / 65536.0, g.from[i], &g.exact[2]);
     }
     if (last)
@@ -434,6 +455,22 @@ static void mvmva(int sf, int mx, int vi, int cv, int lm)
     set_mac_ir(t[0] + MUL(m[0][0], vx) + MUL(m[0][1], vy) + MUL(m[0][2], vz),
                t[1] + MUL(m[1][0], vx) + MUL(m[1][1], vy) + MUL(m[1][2], vz),
                t[2] + MUL(m[2][0], vx) + MUL(m[2][1], vy) + MUL(m[2][2], vz), sh, lm);
+    if (psx_exact_draw && sf && mx == 0 && cv == 0)
+    {
+        int i;
+
+        /* gte_SetGteTrans may make it the translation: this is what it would lose */
+        for (i = 0; i < 3; i++)
+        {
+            /* only the lowest 12 bits matter: the sum may wrap */
+            g.mac_rest[i] = (int)(((uint32_t)(m[i][0] * vx) + (uint32_t)(m[i][1] * vy) + (uint32_t)(m[i][2] * vz)) & 0xFFF);
+            if (vi == 3)
+            {
+                g.mac_rest[i] += (m[i][0] * g.ir_rest[0] + m[i][1] * g.ir_rest[1] + m[i][2] * g.ir_rest[2]) >> 12;
+            }
+        }
+        g.mac_moved = 1;
+    }
 }
 
 /* Light the normal V[vi] into IR1..3 (local light, then light colour). */
@@ -484,6 +521,7 @@ void psx_gte_op(unsigned long cmd)
     int i;
 
     g.flag = 0;
+    g.mac_moved = 0;
     switch (cmd & 0x3F)
     {
         case 0x01: /* RTPS */
@@ -622,6 +660,23 @@ void psx_gte_op(unsigned long cmd)
 
 /* ---- loads ------------------------------------------------------------------------ */
 
+/* What a translation in memory lost to rounding when psx_exact_keep_tr wrote it, if it is still that one. */
+static void load_rest(int rest[3], const void *t)
+{
+    PsxExact e;
+
+    if (psx_exact_draw && psx_exact_load(t, *(const uint32_t *)t, &e))
+    {
+        rest[0] = (int)e.x;
+        rest[1] = (int)e.y;
+        rest[2] = (int)e.z;
+    }
+    else
+    {
+        rest[0] = rest[1] = rest[2] = 0;
+    }
+}
+
 static void load_v(int i, const void *p)
 {
     const int16_t *s = (const int16_t *)p;
@@ -680,6 +735,7 @@ void psx_gte_ldclmv(const void *m)
     g.ir[1] = s[0];
     g.ir[2] = s[3];
     g.ir[3] = s[6];
+    g.ir_rest[0] = g.ir_rest[1] = g.ir_rest[2] = 0;
 }
 
 void psx_gte_ldsv(const void *v)
@@ -688,6 +744,7 @@ void psx_gte_ldsv(const void *v)
     g.ir[1] = s[0];
     g.ir[2] = s[1];
     g.ir[3] = s[2];
+    g.ir_rest[0] = g.ir_rest[1] = g.ir_rest[2] = 0;
 }
 
 void psx_gte_ldlvl(const void *v)
@@ -696,6 +753,7 @@ void psx_gte_ldlvl(const void *v)
     g.ir[1] = (int16_t)l[0];
     g.ir[2] = (int16_t)l[1];
     g.ir[3] = (int16_t)l[2];
+    load_rest(g.ir_rest, l);
 }
 
 void psx_gte_ldrgb(const void *c)
@@ -778,7 +836,7 @@ void psx_gte_SetColorMatrix(const void *m) { load_matrix(g.lcm, m); }
 void psx_gte_SetTransMatrix(const void *m)
 {
     const MATRIX *x = (const MATRIX *)m;
-    g.tr_rest[0] = g.tr_rest[1] = g.tr_rest[2] = 0;
+    load_rest(g.tr_rest, x->t);
     g.tr[0] = x->t[0];
     g.tr[1] = x->t[1];
     g.tr[2] = x->t[2];
@@ -1040,6 +1098,94 @@ double psx_exact_plane(const PsxExact *a, const PsxExact *b, const PsxExact *c)
     return len < 1 ? 0 : fabs(n[0] * p[0][0] + n[1] * p[0][1] + n[2] * p[0][2]) / len;
 }
 
+/* The translation was stored at t. */
+void psx_exact_keep_tr(const void *t)
+{
+    PsxExact e;
+
+    if (psx_exact_draw)
+    {
+        e.x = (float)g.tr_rest[0];
+        e.y = (float)g.tr_rest[1];
+        e.z = (float)g.tr_rest[2];
+        e.word = *(const uint32_t *)t;
+        e.scale = 0;
+        e.ok = 1;
+        psx_exact_store(t, e.word, &e);
+    }
+}
+
+/* The translation was moved by t, whole: by what it lost too, when psx_exact_keep_tr wrote it. */
+void psx_exact_moved_tr(const void *t)
+{
+    int rest[3], i;
+
+    load_rest(rest, t);
+    for (i = 0; i < 3; i++)
+    {
+        g.tr_rest[i] += (g.rt[i][0] * rest[0] + g.rt[i][1] * rest[1] + g.rt[i][2] * rest[2]) >> 12;
+    }
+}
+
+/* MAC1..3 are the translation from now on. */
+void psx_gte_mactr(void)
+{
+    int i;
+
+    for (i = 0; i < 3; i++)
+    {
+        g.tr[i] = g.mac[i + 1];
+        g.tr_rest[i] = g.mac_moved ? g.tr_rest[i] + g.mac_rest[i] : 0;
+    }
+    g.mac_moved = 0;
+}
+
+/* The translation is x, y, z more or less from where it was: what it lost stays lost. */
+void psx_exact_movetr(long x, long y, long z)
+{
+    g.tr[0] = x;
+    g.tr[1] = y;
+    g.tr[2] = z;
+}
+
+void psx_exact_turn(const double *fine)
+{
+    g.fine_on = fine != NULL && psx_exact_draw;
+    if (g.fine_on)
+    {
+        memcpy(g.fine, fine, sizeof(g.fine));
+    }
+}
+
+/* m, a matrix of the camera, and t or NULL, with what they lack */
+void psx_gte_whole(double m[3][3], double t[3])
+{
+    int i, j;
+
+    for (j = 0; j < 3 && g.fine_on; j++)
+    {
+        double v[3];
+
+        for (i = 0; i < 3; i++)
+        {
+            v[i] = m[i][j];
+        }
+        fine_turn(v);
+        for (i = 0; i < 3; i++)
+        {
+            m[i][j] = v[i];
+        }
+    }
+    if (t != NULL)
+    {
+        for (i = 0; i < 3; i++)
+        {
+            t[i] += g.tr_rest[i] / 4096.0;
+        }
+        fine_turn(t);
+    }
+}
+
 void psx_exact_addtr(float x, float y, float z)
 {
     g.tr_rest[0] += (int)x;
@@ -1187,6 +1333,10 @@ void psx_gte_mtc2(int r, unsigned long v)
             break;
         case 8: case 9: case 10: case 11:
             g.ir[r - 8] = (int16_t)v;
+            if (r > 8)
+            {
+                g.ir_rest[r - 9] = 0;
+            }
             break;
         case 12: case 13: case 14:
             g.sxy[r - 12][0] = (int16_t)v;
@@ -1210,6 +1360,7 @@ void psx_gte_mtc2(int r, unsigned long v)
             break;
         case 24: case 25: case 26: case 27:
             g.mac[r - 24] = (int32_t)v;
+            g.mac_moved = 0;
             break;
         case 28:
             g.ir[1] = (v & 0x1F) << 7;
@@ -1294,6 +1445,7 @@ void psx_gte_ctc2(int r, unsigned long v)
             break;
         case 5: case 6: case 7:
             g.tr[r - 5] = (int32_t)v;
+            g.tr_rest[r - 5] = 0;
             break;
         case 8: case 9: case 10: case 11: case 12:
             set_matrix_word(g.llm, r - 8, v);

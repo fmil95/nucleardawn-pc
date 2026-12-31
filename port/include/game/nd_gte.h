@@ -68,9 +68,9 @@
 #define gte_ReadRotX(p) (ND_CFC2(ND_WORD(p, 0), 0), ND_CFC2(ND_WORD(p, 1), 1), ND_CFC2(ND_WORD(p, 3), 3))
 #define gte_ReadRotY(p) (ND_CFC2(ND_WORD(p, 0), 0), ND_CFC2(ND_WORD(p, 2), 2), ND_CFC2(ND_WORD(p, 3), 3))
 #define gte_ReadRotZ(p) (ND_CFC2(ND_WORD(p, 1), 1), ND_CFC2(ND_WORD(p, 2), 2), ND_CFC2(ND_WORD(p, 4), 4))
-#define gte_ReadTrans(p) (ND_CFC2(ND_WORD(p, 5), 5), ND_CFC2(ND_WORD(p, 6), 6), ND_CFC2(ND_WORD(p, 7), 7))
-#define gte_SetGteTrans() \
-    (ND_CTC2(psx_gte_mfc2(25), 5), ND_CTC2(psx_gte_mfc2(26), 6), ND_CTC2(psx_gte_mfc2(27), 7))
+#define gte_ReadTrans(p) (ND_CFC2(ND_WORD(p, 5), 5), ND_CFC2(ND_WORD(p, 6), 6), ND_CFC2(ND_WORD(p, 7), 7), \
+     psx_exact_keep_tr((unsigned long*)(p) + 5))
+#define gte_SetGteTrans() psx_gte_mactr()
 #define gte_MoveToTrans() gte_SetGteTrans()
 #define gte_SetBackColorNow(p) (ND_CTC2(ND_WORD(p, 5), 13), ND_CTC2(ND_WORD(p, 6), 14), ND_CTC2(ND_WORD(p, 7), 15))
 #define gte_ldIdentity() \

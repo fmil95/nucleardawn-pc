@@ -80,6 +80,10 @@ PSXAPI void psx_playing(void);
 PSXAPI int psx_menu_quit(void);
 /* Whether the key for the map, which the PS1's controller has no button for, was just pressed. Once for each time. */
 PSXAPI int psx_map_pressed(void);
+/* The same for the key that reloads the weapon. */
+PSXAPI int psx_reload_pressed(void);
+/* How far the mouse went since the last call, in its own steps. Returns whether it did. */
+PSXAPI int psx_mouse_moved(int *dx, int *dy);
 /* Stable geometry (exact.c): the exact position and depth of a projected
  * vertex, kept beside its packed 16-bit x, y (`word`). */
 typedef struct PsxExact
@@ -116,6 +120,15 @@ PSXAPI int psx_exact_has(const void *p);
 /* For the pictures between two of the game's steps (60 FPS). To the
  * translation loaded: a fraction of a unit, in 4096ths. */
 PSXAPI void psx_exact_addtr(float x, float y, float z);
+/* The translation was stored at t, three words: when it is loaded from there, it has its fractions again. */
+PSXAPI void psx_exact_keep_tr(const void *t);
+/* The translation loaded was moved by the one at t, which may have fractions of the same kind. */
+PSXAPI void psx_exact_moved_tr(const void *t);
+/* gte_ldtr, of the translation that there was and a move: its fractions stay. */
+PSXAPI void psx_exact_movetr(long x, long y, long z);
+/* The camera's angles are whole numbers. fine, 3 * 3, turns what is seen from it by what they are short
+ * of. NULL: by nothing. psx_tween_view comes after it. */
+PSXAPI void psx_exact_turn(const double *fine);
 /* What the camera's move does to a place on the screen whose depth is known:
  * m * (its place from the camera) + t. x, y and h: the projection's. */
 typedef struct PsxMove

@@ -43,6 +43,8 @@ PSXAPI void psx_gte_SetLightMatrix(const void *m);
 PSXAPI void psx_gte_SetColorMatrix(const void *m);
 PSXAPI void psx_gte_SetTransMatrix(const void *m);
 PSXAPI void psx_gte_SetTransVector(const void *v);
+PSXAPI void psx_exact_keep_tr(const void *t); /* psxpc.h */
+PSXAPI void psx_gte_mactr(void); /* MAC1..3 to the translation */
 PSXAPI void psx_gte_SetBackColor(long r, long g, long b);
 PSXAPI void psx_gte_SetFarColor(long r, long g, long b);
 PSXAPI void psx_gte_SetGeomOffset(long x, long y);
@@ -201,18 +203,19 @@ PSXAPI void psx_gte_op(unsigned long cmd);
 /* the commands without the wait before them */
 #define gte_rtpt_b() gte_rtpt()
 #define gte_mvlvtr() \
-    (psx_gte_ctc2(5, psx_gte_mfc2(25)), psx_gte_ctc2(6, psx_gte_mfc2(26)), psx_gte_ctc2(7, psx_gte_mfc2(27)))
+    psx_gte_mactr()
 #define gte_stszotz(p)         (*(long *)(p) = (long)psx_gte_mfc2(19) >> 2)
 #define gte_sttr(p) \
     (((long *)(p))[0] = (long)psx_gte_cfc2(5), ((long *)(p))[1] = (long)psx_gte_cfc2(6), \
-     ((long *)(p))[2] = (long)psx_gte_cfc2(7))
+     ((long *)(p))[2] = (long)psx_gte_cfc2(7), psx_exact_keep_tr(p))
 #define gte_ldbkdir(r, g, b) \
     (psx_gte_ctc2(13, (unsigned long)(r)), psx_gte_ctc2(14, (unsigned long)(g)), psx_gte_ctc2(15, (unsigned long)(b)))
 #define gte_ReadRotMatrix(p) \
     (((unsigned long *)(p))[0] = psx_gte_cfc2(0), ((unsigned long *)(p))[1] = psx_gte_cfc2(1), \
      ((unsigned long *)(p))[2] = psx_gte_cfc2(2), ((unsigned long *)(p))[3] = psx_gte_cfc2(3), \
      ((unsigned long *)(p))[4] = psx_gte_cfc2(4), ((unsigned long *)(p))[5] = psx_gte_cfc2(5), \
-     ((unsigned long *)(p))[6] = psx_gte_cfc2(6), ((unsigned long *)(p))[7] = psx_gte_cfc2(7))
+     ((unsigned long *)(p))[6] = psx_gte_cfc2(6), ((unsigned long *)(p))[7] = psx_gte_cfc2(7), \
+     psx_exact_keep_tr((unsigned long *)(p) + 5))
 #define gte_strgb3_g3(p) \
     psx_gte_strgb3((char *)(p) + 4, (char *)(p) + 12, (char *)(p) + 20)
 #define gte_strgb3_gt3(p) \

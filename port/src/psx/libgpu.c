@@ -26,6 +26,7 @@ static int disp_on;
  * to the buffer it is about to draw (a PS1 finishes that within the blank),
  * so showing it at the switch itself would show it half drawn. */
 static volatile int disp_switch_pending;
+volatile unsigned psx_switches; /* how many there were (platform.c, watchdog) */
 static double disp_switch_time;
 
 /* The game finished drawing after a switch (DrawOTag), or waits for the
@@ -628,6 +629,7 @@ static void draw_between(u_long *p)
 {
     P_TAG *t = (P_TAG *)p;
     uint32_t words[256];
+    int guard = 0;
 
     render_list(1);
     for (;;)
@@ -659,6 +661,11 @@ static void draw_between(u_long *p)
             break;
         }
         t = (P_TAG *)nextPrim(t);
+        if (++guard > 0x100000)
+        {
+            psx_log("draw_between: runaway list\n");
+            break;
+        }
     }
     render_list(0);
 }
@@ -828,6 +835,7 @@ void psx_pictures_end(void)
     i = pic_last >= 0 ? pic_last : pic_front;
     pic_half = pic_last = -1;
     show_picture(i);
+    psx_switches++;
     disp_switch_time = psx_time();
     disp_switch_pending = 1;
     psx_exact_frame();
@@ -929,6 +937,7 @@ DISPENV *PutDispEnv(DISPENV *env)
     }
     psx_draw_finish();
     disp = *env;
+    psx_switches++;
     disp_switch_time = psx_time();
     disp_switch_pending = 1;
     if (!psx_behind_thread())

@@ -297,6 +297,7 @@ void psx_tween_view(const void *matrix, const long *place)
         }
         c->c[i] = place[i];
     }
+    psx_gte_whole(c->r, NULL);
     c->ok = invert(c->inv, c->r);
     c->state = 0;
 }
@@ -424,6 +425,7 @@ void psx_tween_point(const double at[3], uint32_t word, const int16_t rt[3][3], 
             }
             p->t[i] = tr[i];
         }
+        psx_gte_whole(p->m, p->t);
         p->cam = now->cams - 1;
         p->sky = 0;
         p->h = h;

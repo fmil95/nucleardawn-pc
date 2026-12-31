@@ -527,6 +527,49 @@ static void leave_fullscreen(HWND hwnd)
     }
 }
 
+/* ---- the mouse, to look around ---- */
+
+static volatile LONG mouse_dx, mouse_dy;
+
+int psx_mouse_moved(int *dx, int *dy)
+{
+    *dx = InterlockedExchange(&mouse_dx, 0);
+    *dy = InterlockedExchange(&mouse_dy, 0);
+    return *dx != 0 || *dy != 0;
+}
+
+/* Its own movement, which goes on where the pointer stops at the end of the screen. */
+static void mouse_input(HRAWINPUT input)
+{
+    static LONG last_x, last_y;
+    static int known; /* where a pen or a remote screen was: they tell the place */
+    RAWINPUT raw;
+    UINT size = sizeof(raw);
+
+    if (GetRawInputData(input, RID_INPUT, &raw, &size, sizeof(raw.header)) == (UINT)-1 || raw.header.dwType != RIM_TYPEMOUSE)
+    {
+        return;
+    }
+    if (raw.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE)
+    {
+        LONG x = MulDiv(raw.data.mouse.lLastX, GetSystemMetrics(SM_CXSCREEN), 65535);
+        LONG y = MulDiv(raw.data.mouse.lLastY, GetSystemMetrics(SM_CYSCREEN), 65535);
+
+        if (known)
+        {
+            InterlockedExchangeAdd(&mouse_dx, x - last_x);
+            InterlockedExchangeAdd(&mouse_dy, y - last_y);
+        }
+        last_x = x;
+        last_y = y;
+        known = 1;
+        return;
+    }
+    known = 0;
+    InterlockedExchangeAdd(&mouse_dx, raw.data.mouse.lLastX);
+    InterlockedExchangeAdd(&mouse_dy, raw.data.mouse.lLastY);
+}
+
 static LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg)
@@ -587,6 +630,9 @@ static LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             {
                 return MA_ACTIVATEANDEAT;
             }
+            break;
+        case WM_INPUT:
+            mouse_input((HRAWINPUT)lp);
             break;
         case WM_LBUTTONDOWN:
         case WM_LBUTTONUP:
@@ -711,6 +757,12 @@ static void create_window(void)
                              NULL, wc.hInstance, NULL);
     ShowWindow(window, SW_SHOW);
     SetForegroundWindow(window);
+    {
+        RAWINPUTDEVICE mouse = {1, 2, 0, NULL}; /* generic desktop, mouse; while the window has the focus */
+
+        mouse.hwndTarget = window;
+        RegisterRawInputDevices(&mouse, 1, sizeof(mouse));
+    }
 
     frame_info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     frame_info.bmiHeader.biPlanes = 1;
@@ -845,6 +897,7 @@ static volatile LONG irq_flag;
 volatile LONG psx_critical;       /* EnterCriticalSection depth */
 static uintptr_t game_lo, game_hi;
 static DWORD hw_thread_id;
+static HANDLE hw_thread_handle;
 
 /* Debugging aid: NUCLEARDAWN_SPEED=4 runs everything but the sound 4 times as fast */
 static double clock_speed = 1;
@@ -1090,7 +1143,7 @@ static void start_hardware(void)
     irq_done = CreateEventA(NULL, TRUE, FALSE, NULL);
     hw_ready = CreateEventA(NULL, TRUE, FALSE, NULL);
     EnterCriticalSection(&cpu);
-    CreateThread(NULL, 0, hw_thread, NULL, 0, &hw_thread_id);
+    hw_thread_handle = CreateThread(NULL, 0, hw_thread, NULL, 0, &hw_thread_id);
     WaitForSingleObject(hw_ready, INFINITE);
     psx_audio_start();
 }
@@ -1227,6 +1280,52 @@ static DWORD WINAPI sampler(void *arg)
     }
 }
 
+/* A game that shows nothing new for a while, or no blank that comes, hangs: the log says where, for a report.
+ * Some loading takes a few seconds, and does no harm here. */
+#define STALL_SECONDS 8
+
+static void log_thread(HANDLE thread, const char *what)
+{
+    CONTEXT c;
+    BOOL ok;
+
+    if (SuspendThread(thread) == (DWORD)-1)
+    {
+        return;
+    }
+    c.ContextFlags = CONTEXT_FULL;
+    ok = GetThreadContext(thread, &c);
+    ResumeThread(thread); /* before anything else: it may have a lock that the log needs */
+    if (ok)
+    {
+        psx_log("%s:\n", what);
+        log_stack(thread, &c);
+    }
+}
+
+static DWORD WINAPI watchdog(void *unused)
+{
+    extern volatile unsigned psx_switches;
+    unsigned switches = 0, blanks = 0;
+    int still = 0, stopped = 0, told = 0;
+
+    for (;;)
+    {
+        Sleep(1000);
+        still = switches == psx_switches ? still + 1 : 0;
+        stopped = blanks == psx_vblank_count ? stopped + 1 : 0;
+        switches = psx_switches;
+        blanks = psx_vblank_count;
+        if ((still == STALL_SECONDS || stopped == STALL_SECONDS) && told++ < 4)
+        {
+            psx_log("stalled: no new picture for %d s, no blank for %d s, at blank %u, critical %d\n", still, stopped, blanks,
+                    (int)psx_critical);
+            log_thread(game_thread, "the game");
+            log_thread(hw_thread_handle, "the hardware");
+        }
+    }
+}
+
 static void start_sampler(void)
 {
     const char *s = getenv("NUCLEARDAWN_SAMPLE");
@@ -1353,6 +1452,7 @@ PSXAPI int psx_main(int argc, char **argv, void (*game)(void), void *image)
     psx_prim_base = (u_char *)module;
     start_hardware();
     start_sampler();
+    CloseHandle(CreateThread(NULL, 0, watchdog, NULL, 0, NULL));
     set_game_range(module);
     psx_null_reads_init(game_lo, game_hi);
     arm_watch("game", module);

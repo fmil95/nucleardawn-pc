@@ -23,6 +23,7 @@ enum
     ACT_START,
     ACT_SELECT,
     ACT_MAP,
+    ACT_RELOAD,
     ACTIONS
 };
 

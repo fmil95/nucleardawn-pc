@@ -229,6 +229,7 @@ void psx_events_deliver(unsigned long desc, unsigned long spec);
 void psx_gte_init(void);
 
 /* ---- tween.c ------------------------------------------------------------------ */
+void psx_gte_whole(double m[3][3], double t[3]); /* a matrix, and the translation loaded, with what they lost to rounding (gte.c) */
 extern int psx_tween_rec; /* the game draws a step, and what it projects is kept */
 void psx_tween_point(const double at[3], uint32_t word, const int16_t rt[3][3], const int32_t tr[3], int h, double x,
     double y, const void *v, const PsxExact *e);

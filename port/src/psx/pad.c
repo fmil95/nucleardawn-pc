@@ -66,12 +66,13 @@ static int has_keys[2];               /* a player with any key or mouse button *
 static volatile unsigned playing_at;  /* when the game last said so, or 0 */
 
 #define PAD_MAP    0x10000 /* no button of the PS1's: psx_map_pressed */
+#define PAD_RELOAD 0x20000 /* nor this: psx_reload_pressed */
 #define MAP_BLANKS 10
-static volatile LONG map_at; /* when it was pressed, or 0 */
+static volatile LONG map_at, reload_at; /* when they were pressed, or 0 */
 
 static const unsigned button_bits[ACTIONS] = {
     PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_SQUARE, PAD_CROSS, PAD_CIRCLE,
-    PAD_TRIANGLE, PAD_L1, PAD_R1, PAD_L2, PAD_R2, PAD_START, PAD_SELECT, PAD_MAP};
+    PAD_TRIANGLE, PAD_L1, PAD_R1, PAD_L2, PAD_R2, PAD_START, PAD_SELECT, PAD_MAP, PAD_RELOAD};
 
 static void load_binds(void)
 {
@@ -166,6 +167,13 @@ void psx_playing(void)
 int psx_map_pressed(void)
 {
     unsigned at = (unsigned)InterlockedExchange(&map_at, 0);
+
+    return at != 0 && psx_vblank_count - at < MAP_BLANKS;
+}
+
+int psx_reload_pressed(void)
+{
+    unsigned at = (unsigned)InterlockedExchange(&reload_at, 0);
 
     return at != 0 && psx_vblank_count - at < MAP_BLANKS;
 }
@@ -347,7 +355,7 @@ static const struct
     {"DOWN", PAD_DOWN},     {"LEFT", PAD_LEFT},         {"L2", PAD_L2},         {"R2", PAD_R2},
     {"L1", PAD_L1},         {"R1", PAD_R1},             {"TRIANGLE", PAD_TRIANGLE}, {"CIRCLE", PAD_CIRCLE},
     {"CROSS", PAD_CROSS},   {"SQUARE", PAD_SQUARE},
-    {"MAP", PAD_MAP},
+    {"MAP", PAD_MAP},       {"RELOAD", PAD_RELOAD},
 };
 
 static unsigned scripted_buttons(int port, int *plugged)
@@ -488,6 +496,10 @@ void psx_pad_vblank(void)
             if (bits & ~before & PAD_MAP)
             {
                 map_at = (LONG)psx_vblank_count;
+            }
+            if (bits & ~before & PAD_RELOAD)
+            {
+                reload_at = (LONG)psx_vblank_count;
             }
             before = bits;
         }
