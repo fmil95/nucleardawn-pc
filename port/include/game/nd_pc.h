@@ -83,6 +83,7 @@ void nd_wide_set(int on);
 void nd_wide_place(int n, short *x, short *y);
 void nd_wide_area(int n, RECT *area);
 int nd_wide_edge(int min, int max);
+void nd_exact_place(int x, int y, int z); /* stable.c */
 #ifdef __cplusplus
 }
 #endif
@@ -93,6 +94,8 @@ int nd_wide_edge(int min, int max);
 #define SIDE_X(x)   (nd_wide ? WIDE_X(x) : (x))
 /* how near the camera turns to the ends (min, max) of what is drawn around a room */
 #define YAW_EDGE(min, max) nd_wide_edge(min, max)
+/* Stable 3D: a corner that the GTE made was copied, its exact place goes along (exact.c) */
+#define KEEP_XY(to, from) psx_exact_copy(&(to), &(from))
 
 #define IS_OFFSET(value)  ((unsigned int)(value) < 0x400000u) /* the program begins there */
 

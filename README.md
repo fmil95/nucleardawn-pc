@@ -20,8 +20,11 @@ included here.
 - Saves in `memcards`, in the format that emulators use.
 - Hor+, for screens wider than 4:3: the game shows more at the sides instead of black bars.
   The menus, the movies and the locks and other puzzles seen up close stay in 4:3.
-- The launcher shows 60 FPS, bilinear scaling and filtering, antialiasing, Stable 3D,
-  Skip Intros and Level, but they cannot be chosen: the game does not have them yet.
+- Stable 3D, with Direct3D 11: models do not shake and textures do not bend, as the corners of
+  the polygons keep the fraction of a pixel and the depth that the PlayStation dropped. The far
+  scenery outdoors, which the game places by itself, still moves by whole pixels.
+- The launcher shows 60 FPS, bilinear scaling and filtering, antialiasing, Skip Intros and
+  Level, but they cannot be chosen: the game does not have them yet.
 
 Two parts of the PlayStation are still emulated, each behind an interface of its own, to be
 replaced: the sound chip (`port/src/psx/spu.h`) and the memory card (`port/src/psx/card.c`).

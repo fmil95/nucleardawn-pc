@@ -44,9 +44,10 @@
 #define gte_getMAC1_now(r0) ND_MFC2(r0, 25)
 #define gte_getMAC2_now(r0) ND_MFC2(r0, 26)
 #define gte_getMAC3_now(r0) ND_MFC2(r0, 27)
-#define gte_getSXY0(r0) ND_MFC2(r0, 12)
-#define gte_getSXY1(r0) ND_MFC2(r0, 13)
-#define gte_getSXY2(r0) ND_MFC2(r0, 14)
+/* these keep the exact place of a corner too (exact.c), for Stable 3D */
+#define gte_getSXY0(r0) psx_gte_stsxy0(&(r0))
+#define gte_getSXY1(r0) psx_gte_stsxy1(&(r0))
+#define gte_getSXY2(r0) psx_gte_stsxy2(&(r0))
 #define gte_getSZ0(r0) ND_MFC2(r0, 16)
 #define gte_getSZ1(r0) ND_MFC2(r0, 17)
 #define gte_getSZ2(r0) ND_MFC2(r0, 18)
@@ -91,8 +92,15 @@
 #define gte_ncct_now() gte_ncct()
 #define gte_ldv3c_wait(p) gte_ldv3c(p)
 
-#define gte_ldSXY(a, b, c) (ND_MTC2(ND_WORD(a, 0), 12), ND_MTC2(ND_WORD(b, 0), 13), ND_MTC2(ND_WORD(c, 0), 14))
-#define gte_ldsxy0_mem(p) ND_MTC2(ND_WORD(p, 0), 12)
+#define gte_ldSXY(a, b, c) psx_exact_ldsxy3(a, b, c)
+#define gte_ldsxy0_mem(p) \
+    do                                                 \
+    {                                                  \
+        PsxExact exact_;                               \
+        ND_MTC2(ND_WORD(p, 0), 12);                    \
+        psx_exact_load(p, ND_WORD(p, 0), &exact_);     \
+        psx_exact_mtc2(12, &exact_);                   \
+    } while (0)
 #define gte_stsz1(p) ND_MFC2(ND_WORD(p, 0), 17)
 #define gte_stsz2(p) ND_MFC2(ND_WORD(p, 0), 18)
 #define gte_strgb_0(p) ND_MFC2(ND_WORD(p, 1), 22)

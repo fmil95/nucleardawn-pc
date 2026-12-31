@@ -1325,7 +1325,6 @@ PSXAPI int psx_main(int argc, char **argv, void (*game)(void), void *image)
     /* Not there yet for this game, whatever nucleardawn.ini says: the launcher does not let them be chosen */
     psx_opt_bilinear = psx_opt_filter = 0;
     psx_opt_antialias = 0;
-    psx_exact_draw = 0;
     wide_init();
     if (render_scale <= 0)
     {

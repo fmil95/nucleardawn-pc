@@ -10,10 +10,11 @@
  *   resolution=WIDTHxHEIGHT@HZ
  *   renderer=software | hardware
  *   scale=0 (auto) | 1..8: the hardware renderer's internal resolution
+ *   stable_geometry=0 | 1: exact vertices and textures in perspective, with the hardware renderer
  * and those of the controls (controls.c, ../psx/binds.c).
  *
  * Shown but not to be chosen, since the game cannot do them yet (platform.c):
- * 60 FPS, bilinear scaling and filtering, antialiasing, Stable 3D, skipping the intros and
+ * 60 FPS, bilinear scaling and filtering, antialiasing, skipping the intros and
  * starting in a level. They are not written either, so that they get their defaults when
  * they are there.
  * Every other line of the file is kept as it is.
@@ -216,7 +217,7 @@ static int ini_save(const char *disc, const char *display, const char *resolutio
             if (strncmp(line, "disc=", 5) == 0 || strncmp(line, "display=", 8) == 0 || strncmp(line, "resolution=", 11) == 0 ||
                 strncmp(line, "renderer=", 9) == 0 || strncmp(line, "scale=", 6) == 0 ||
                 strncmp(line, "dither=", 7) == 0 ||
-                strncmp(line, "vsync=", 6) == 0)
+                strncmp(line, "vsync=", 6) == 0 || strncmp(line, "stable_geometry=", 16) == 0)
             {
                 continue;
             }
@@ -244,8 +245,8 @@ static int ini_save(const char *disc, const char *display, const char *resolutio
     {
         fprintf(f, "disc=%s\n", disc);
     }
-    fprintf(f, "display=%s\nresolution=%s\nrenderer=%s\nscale=%s\ndither=%d\nvsync=%d\n", display,
-            resolution, renderer, scale_key, checked(dither_check), checked(vsync_check));
+    fprintf(f, "display=%s\nresolution=%s\nrenderer=%s\nscale=%s\ndither=%d\nvsync=%d\nstable_geometry=%d\n", display,
+            resolution, renderer, scale_key, checked(dither_check), checked(vsync_check), checked(stable_check));
     fclose(f);
     return 1;
 }
@@ -283,13 +284,13 @@ static void fill_box(HWND box, const char *const *names, const char *const *keys
 
 static void update_enabled(void)
 {
-    /* the software renderer draws at the PS1's own resolution */
+    /* the software renderer draws at the PS1's own resolution, in whole pixels */
     EnableWindow(scale_box, SendMessageA(renderer_box, CB_GETCURSEL, 0, 0) == 1);
+    EnableWindow(stable_check, SendMessageA(renderer_box, CB_GETCURSEL, 0, 0) == 1);
     /* not there yet, with any renderer */
     EnableWindow(fps_box, FALSE);
     EnableWindow(scaling_box, FALSE);
     EnableWindow(filter_box, FALSE);
-    EnableWindow(stable_check, FALSE);
     EnableWindow(antialias_box, FALSE);
     EnableWindow(skip_box, FALSE);
     EnableWindow(level_box, FALSE);
@@ -377,6 +378,8 @@ static void fill_controls(void)
     SendMessageA(dither_check, BM_SETCHECK, atoi(value) != 0 ? BST_CHECKED : BST_UNCHECKED, 0); /* default: off */
     ini_get("vsync", value, sizeof(value));
     SendMessageA(vsync_check, BM_SETCHECK, value[0] == '0' ? BST_UNCHECKED : BST_CHECKED, 0); /* default: on */
+    ini_get("stable_geometry", value, sizeof(value));
+    SendMessageA(stable_check, BM_SETCHECK, value[0] == '0' ? BST_UNCHECKED : BST_CHECKED, 0); /* default: on */
 
     fill_box(skip_box, skip_names, skip_keys, 1, "", "0");
     fill_box(level_box, level_names, level_keys, 1, "", "0");
