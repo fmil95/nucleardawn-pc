@@ -30,9 +30,22 @@ static void device_path(char *path, size_t size, long chan, const char *file)
     snprintf(path, size, "bu%d0:%s", port_of(chan), file);
 }
 
+/* Whether something still runs. What has finished makes room for the next even
+ * if nobody asked for its result: the game leaves its card screens with a
+ * MemCardExist under way, and the next one waits until MemCardAccept starts. */
+static int busy(void)
+{
+    if (!pending)
+    {
+        return 0;
+    }
+    psx_safe_point();
+    return psx_time() < done_time;
+}
+
 static long start(int func, long result, double secs)
 {
-    if (pending)
+    if (busy())
     {
         return 0;
     }
@@ -105,7 +118,7 @@ static long transfer(int func, long chan, char *file, unsigned long *adrs, long 
     char path[64];
     long fd, r = card_state(port_of(chan));
 
-    if (pending)
+    if (busy())
     {
         return 0;
     }
