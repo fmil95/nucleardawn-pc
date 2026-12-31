@@ -66,6 +66,7 @@ const char *psx_base_dir(void);
  * called on the hardware thread while the game is stopped. */
 int psx_cd_irq_pending(void);
 void psx_cd_irq(void);
+int psx_ds_waiting(void);     /* libds.c: a function has still to be called */
 int psx_ds_irq_pending(void); /* libds.c, delivered with cd.c's */
 void psx_ds_irq(void);
 void psx_cd_hurry(int on); /* cd.c: files come as fast as they can be read, not at the drive's pace */

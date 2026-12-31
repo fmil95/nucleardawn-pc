@@ -494,7 +494,7 @@ void psx_cd_irq(void)
         da_run(now);
     }
     /* at most a few sectors per delivery, so callbacks keep their pace */
-    while (streaming && now >= next_sector_time)
+    while (streaming && now >= next_sector_time && !psx_ds_waiting())
     {
         if (stream_lba >= image_sectors)
         {

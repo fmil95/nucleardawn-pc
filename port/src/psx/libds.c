@@ -28,6 +28,13 @@ int psx_ds_irq_pending(void)
     return queued != delivered && psx_time() >= queue[delivered % QUEUE].due;
 }
 
+/* A command that starts a read has still to tell the game so: its function is
+ * the one that asks for the sectors, so none can come before. */
+int psx_ds_waiting(void)
+{
+    return queued != delivered;
+}
+
 /* cd.c: with its other interrupts */
 void psx_ds_irq(void)
 {
