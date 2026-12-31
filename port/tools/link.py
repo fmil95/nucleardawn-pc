@@ -191,7 +191,7 @@ class Linker:
                     names = self.by_name[o.target]
                     shared = s.section in o.comdat
                     s.new = f"{o.target}|{s.name}" + (f"|{number}" if shared or s.name in names else "")
-                    if s.name in ("_game_main", "_func_8002E60C", "_func_800B1E7C"): # main.cpp calls them
+                    if s.name in ("_game_main", "_func_8002E60C", "_func_800B1E7C", "_nd_screen_changed"): # main.cpp and wide.c call them
                         s.new = None
                     old = names.get(s.name)
                     if old is None or (old[1].section in old[0].comdat and not shared):

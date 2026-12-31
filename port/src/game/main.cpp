@@ -5,6 +5,7 @@
 extern "C" char __ImageBase; /* the start of this executable, from the linker */
 
 extern "C" int game_main(void);
+extern "C" void nd_wide_start(void); /* wide.c */
 
 /* libcd's flag that a sector interrupt came while the MDEC was writing.
  * Sectors are taken as they come here, so it stays 0. */
@@ -17,9 +18,11 @@ extern "C" void func_800B1E7C();
 static void run(void)
 {
     nd_start_data();
+    nd_wide_start();
     if (setjmp(nd_restart) != 0)
     {
         nd_restart_data();
+        nd_wide_start();
     }
     func_8002E60C();
     func_800B1E7C();

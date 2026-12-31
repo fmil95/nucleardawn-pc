@@ -1323,7 +1323,6 @@ PSXAPI int psx_main(int argc, char **argv, void (*game)(void), void *image)
     SetProcessDPIAware(); /* sizes are in real pixels: the resolution chosen is the one shown */
     load_config(argc, argv);
     /* Not there yet for this game, whatever nucleardawn.ini says: the launcher does not let them be chosen */
-    horplus = 0;
     psx_opt_bilinear = psx_opt_filter = 0;
     psx_opt_antialias = 0;
     psx_exact_draw = 0;

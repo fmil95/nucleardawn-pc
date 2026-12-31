@@ -129,7 +129,7 @@ foreach(binary IN LISTS PARTS)
     add_dependencies(bind game_${binary})
 endforeach()
 
-add_executable(nucleardawn WIN32 ${PORT}/src/game/main.cpp ${PORT}/src/game/nd_glue.cpp)
+add_executable(nucleardawn WIN32 ${PORT}/src/game/main.cpp ${PORT}/src/game/nd_glue.cpp ${PORT}/src/game/wide.c)
 add_dependencies(nucleardawn bind)
 target_include_directories(nucleardawn PRIVATE ${PORT}/include/game ${PORT}/include ${DECOMP}/include ${DECOMP}/src)
 set_source_files_properties(${PORT}/src/game/nd_glue.cpp PROPERTIES

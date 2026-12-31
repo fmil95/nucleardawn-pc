@@ -73,6 +73,27 @@ extern __declspec(align(16)) unsigned char nd_io[0x2000];
 #define PSX_SPAD(addr)    ((unsigned int)&nd_scratchpad[(addr) - 0x1F800000u])
 #define PSX_IO(addr)      ((unsigned int)&nd_io[(addr) - 0x1F801000u])
 
+/* Hor+ (wide.c): places at the edges of the picture, relative to its middle */
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern int nd_side, nd_wide, nd_wide_next;
+void nd_wide_start(void);
+void nd_wide_set(int on);
+void nd_wide_place(int n, short *x, short *y);
+void nd_wide_area(int n, RECT *area);
+int nd_wide_edge(int min, int max);
+#ifdef __cplusplus
+}
+#endif
+#define WIDE_X(x)   ((x) < 0 ? (x) - nd_side : (x) + nd_side)
+#define WIDE_XY(xy) ((((unsigned int)(xy)) & 0xFFFF0000u) | (WIDE_X((short)(xy)) & 0xFFFF))
+#define WIDE_W(w)   ((w) + 2 * nd_side)
+/* the same for what is only at a side, and is in the screens that are 320 wide too */
+#define SIDE_X(x)   (nd_wide ? WIDE_X(x) : (x))
+/* how near the camera turns to the ends (min, max) of what is drawn around a room */
+#define YAW_EDGE(min, max) nd_wide_edge(min, max)
+
 #define IS_OFFSET(value)  ((unsigned int)(value) < 0x400000u) /* the program begins there */
 
 #define __attribute__(x)

@@ -53,8 +53,8 @@ static const char *const joy_names[JOY_INPUTS] = {
 
 static const unsigned short default_keys[ACTIONS][SLOTS] = {
     {VK_UP, 'W'}, {VK_DOWN, 'S'}, {VK_LEFT, 'A'}, {VK_RIGHT, 'D'},
-    {VK_LBUTTON, 'J'}, {VK_SPACE, 'K'}, {VK_RBUTTON, 'L'}, {VK_BACK, 'I'},
-    {VK_LSHIFT, 'Q'}, {VK_LCONTROL, 'E'}, {'F', VK_MBUTTON}, {'C', 'R'}, {VK_RETURN}, {VK_TAB}};
+    {VK_LBUTTON, 'J'}, {VK_SPACE, 'E'}, {VK_LCONTROL}, {VK_BACK, VK_RBUTTON},
+    {'Q'}, {'C'}, {VK_LSHIFT, VK_MBUTTON}, {VK_RSHIFT}, {VK_RETURN}, {VK_TAB}};
 
 static const unsigned short default_joy[ACTIONS][SLOTS] = {
     {JOY_UP}, {JOY_DOWN}, {JOY_LEFT}, {JOY_RIGHT}, {JOY_X}, {JOY_A}, {JOY_B}, {JOY_Y},

@@ -18,7 +18,9 @@ included here.
   it), from the launcher, which also has the controls (keyboard, mouse buttons and XInput
   controllers).
 - Saves in `memcards`, in the format that emulators use.
-- The launcher shows Hor+, 60 FPS, bilinear scaling and filtering, antialiasing, Stable 3D,
+- Hor+, for screens wider than 4:3: the game shows more at the sides instead of black bars.
+  The menus, the movies and the locks and other puzzles seen up close stay in 4:3.
+- The launcher shows 60 FPS, bilinear scaling and filtering, antialiasing, Stable 3D,
   Skip Intros and Level, but they cannot be chosen: the game does not have them yet.
 
 Two parts of the PlayStation are still emulated, each behind an interface of its own, to be

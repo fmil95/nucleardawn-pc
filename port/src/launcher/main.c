@@ -5,13 +5,14 @@
  * nucleardawn.ini keys written here (the game reads them in platform.c):
  *   disc=PATH of the Covert Ops: Nuclear Dawn (USA) .cue or .bin, or of a folder with it: the disk
  *     folder next to the launcher at first (../psx/disc.c). Asked for when it is not found
- *   display=windowed | fullscreen | borderless
+ *   display=windowed | fullscreen | borderless | horplus: borderless, and the stages show
+ *           more at the sides to fill a screen wider than 4:3
  *   resolution=WIDTHxHEIGHT@HZ
  *   renderer=software | hardware
  *   scale=0 (auto) | 1..8: the hardware renderer's internal resolution
  * and those of the controls (controls.c, ../psx/binds.c).
  *
- * Shown but not to be chosen, since the game cannot do them yet (platform.c): Hor+,
+ * Shown but not to be chosen, since the game cannot do them yet (platform.c):
  * 60 FPS, bilinear scaling and filtering, antialiasing, Stable 3D, skipping the intros and
  * starting in a level. They are not written either, so that they get their defaults when
  * they are there.
@@ -57,9 +58,8 @@ enum
 };
 
 static const char *const display_keys[] = {"fullscreen", "horplus", "borderless", "windowed"};
-static const char *const display_names[] = {"Fullscreen", "Hor+ (not available yet)", "Borderless", "Windowed"};
+static const char *const display_names[] = {"Fullscreen", "Hor+", "Borderless", "Windowed"};
 #define DISPLAYS 4
-#define HOR_PLUS 1 /* cannot be chosen yet: update_display */
 static const char *const renderer_keys[] = {"software", "hardware"};
 static const char *const renderer_names[] = {"Software", "Direct3D 11"};
 static const char *const scaling_keys[] = {"nearest", "bilinear"};
@@ -297,22 +297,6 @@ static void update_enabled(void)
     EnableWindow(vsync_check, SendMessageA(renderer_box, CB_GETCURSEL, 0, 0) == 1);
 }
 
-/* Choosing Hor+ goes back to what there was. */
-static void update_display(void)
-{
-    static int before = DEFAULT_DISPLAY;
-    int i = (int)SendMessageA(display_box, CB_GETCURSEL, 0, 0);
-
-    if (i == HOR_PLUS)
-    {
-        SendMessageA(display_box, CB_SETCURSEL, before, 0);
-    }
-    else
-    {
-        before = i;
-    }
-}
-
 static void fill_controls(void)
 {
     char value[64];
@@ -326,8 +310,6 @@ static void fill_controls(void)
     }
     ini_get("display", value, sizeof(value));
     SendMessageA(display_box, CB_SETCURSEL, find_key(display_keys, DISPLAYS, value, DEFAULT_DISPLAY), 0);
-
-    update_display();
 
     memset(&cur, 0, sizeof(cur));
     cur.dmSize = sizeof(cur);
@@ -694,12 +676,6 @@ static LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             }
             switch (LOWORD(wp))
             {
-                case ID_DISPLAY:
-                    if (HIWORD(wp) == CBN_SELCHANGE)
-                    {
-                        update_display();
-                    }
-                    break;
                 case ID_RENDERER:
                 case ID_SKIP:
                     if (HIWORD(wp) == CBN_SELCHANGE)

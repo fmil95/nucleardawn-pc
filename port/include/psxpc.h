@@ -37,6 +37,10 @@ PSXAPI void psx_restart(void);
 PSXAPI void psx_spu_sync(void);
 PSXAPI void psx_spu_transfer(int to_game, void *ram, unsigned int size, unsigned int addr);
 
+/* Hor+ (display=horplus): the width of the picture of a 3D view, 320 without it, and where its two buffers are. */
+PSXAPI int psx_wide_width(void);
+PSXAPI void psx_wide_buffer(int i, int *x, int *y);
+
 /* The number after `key=` in nucleardawn.ini, or `fallback`. */
 PSXAPI int psx_setting(const char *key, int fallback);
 
