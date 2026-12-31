@@ -329,7 +329,12 @@ static __forceinline void rtp(int i, int sf, int last)
         push_sz(lim_sz(mac_check(3, m3) >> 12));
     }
     div = divide(g.h, g.sz[3]);
-    sxv = (int64_t)g.ofx + g.ir[1] * (int64_t)(int32_t)div;
+    sxv = g.ir[1];
+    if (sf && psx_wide_w > 320 && g.mac[3] > 0x4000 && abs(g.mac[1]) < 0x40000)
+    {
+        sxv = g.mac[1]; /* far away, a wider picture has more in it than IR1 can say */
+    }
+    sxv = (int64_t)g.ofx + sxv * (int32_t)div;
     syv = (int64_t)g.ofy + g.ir[2] * (int64_t)(int32_t)div;
     mac0_check(sxv);
     mac0_check(syv);
@@ -496,7 +501,8 @@ void psx_gte_op(unsigned long cmd)
                          (int64_t)g.sxy[1][0] * g.sxy[0][1] - (int64_t)g.sxy[2][0] * g.sxy[1][1];
             mac0_check(m0);
             g.mac[0] = (int32_t)m0;
-            if (psx_exact_draw && g.exact[0].ok && g.exact[1].ok && g.exact[2].ok)
+            /* with 60 FPS alone, only when the pixels do not say: it may be wider in the picture before */
+            if ((psx_exact_draw || (psx_exact_on && g.mac[0] == 0)) && g.exact[0].ok && g.exact[1].ok && g.exact[2].ok)
             {
                 /* which way it faces, from where it really is */
                 const PsxExact *a = &g.exact[0], *b = &g.exact[1], *c = &g.exact[2];

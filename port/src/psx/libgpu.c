@@ -86,6 +86,7 @@ static void set_texwindow(uint32_t w)
 
 enum { PIC_DISP, PIC_DRAW, PIC_LIST };
 static int keep_picture(int kind, void *p); /* psx_pictures_begin */
+static int keep_image(const RECT *rect, u_long *data);
 
 static int area_dx, area_dy; /* added to the drawing areas in a list, which were made for another buffer */
 static int between;          /* the primitive is one that tween.c moved: its corners may be farther out */
@@ -202,7 +203,7 @@ static int cmd_polygon(const uint32_t *w)
     int textured = (op & 0x04) != 0;
     int n = quad ? 4 : 3;
     GpuVertex v[4], own[4]; /* own: for the size limit, as the game made it */
-    int i, k = 0, exact = 0, fixed;
+    int i, k = 0, exact = 0, tiles = 0, fixed;
     PsxExact at[4], e;
     GpuState s;
 
@@ -231,6 +232,11 @@ static int cmd_polygon(const uint32_t *w)
             v[i].ey = e.y + draw_ofs_y;
             v[i].ez = e.z;
             at[i] = e;
+            if (e.scale == PSX_EXACT_TILES)
+            {
+                tiles++;
+                e.scale = 0;
+            }
             e.scale &= ~PSX_EXACT_FIXED;
             v[i].es = e.scale > PSX_EXACT_BEHIND ? -(float)(1 << (e.scale - PSX_EXACT_BEHIND - 1)) : e.scale > 0 ? (float)(1 << (e.scale - 1)) : 0;
             exact++;
@@ -262,6 +268,7 @@ static int cmd_polygon(const uint32_t *w)
     /* all of it exact or none of it: a mix would tear. The size limit is the
      * GPU's own, for corners the GTE cut to its range; exact ones are not. */
     s.exact = exact == n && psx_exact_draw;
+    s.whole = s.exact && textured && tiles == n;
     if (textured && num_scrolls && !s.tw_mask_x && !s.tw_mask_y)
     {
         set_scroll(&s, v, n);
@@ -503,14 +510,18 @@ void DrawPrim(void *p)
 }
 
 
-/* What the game does to show a picture and draw the next is kept, from psx_pictures_begin to psx_pictures_end. */
-#define MAX_PIC 64
+/* What the game does to show a picture and draw the next is kept, from psx_pictures_begin to psx_pictures_end, and
+ * the images that it loads in the picture. */
+#define PIC_IMAGE 3
+#define MAX_PIC 96
 static struct
 {
     int kind;
     DISPENV disp;
     DRAWENV draw;
     u_long *list;
+    RECT rect;
+    u_long *data;
 } pic[MAX_PIC];
 static int num_pic, pic_keeping;
 
@@ -586,6 +597,30 @@ void DrawOTag(u_long *p)
     render_list(0);
     drawsync_pending = 1;
     psx_gpu_frame_drawn();
+}
+
+static int keep_image(const RECT *rect, u_long *data)
+{
+    const RECT *clip;
+    int k = num_pic - 1;
+
+    while (k >= 0 && pic[k].kind != PIC_DRAW)
+    {
+        k--;
+    }
+    if (!pic_keeping || k < 0 || num_pic == MAX_PIC)
+    {
+        return 0;
+    }
+    clip = &pic[k].draw.clip;
+    if (rect->x < clip->x || rect->y < clip->y || rect->x + rect->w > clip->x + clip->w || rect->y + rect->h > clip->y + clip->h)
+    {
+        return 0;
+    }
+    pic[num_pic].kind = PIC_IMAGE;
+    pic[num_pic].rect = *rect;
+    pic[num_pic++].data = data;
+    return 1;
 }
 
 /* DrawOTag for the picture half a step before the one that p is of (tween.c) */
@@ -736,6 +771,14 @@ static void draw_picture(int i, int half)
                 MoveImage(&area, x, y);
                 whole = 0;
             }
+        }
+        else if (pic[k].kind == PIC_IMAGE)
+        {
+            RECT area = pic[k].rect;
+
+            area.x += area_dx;
+            area.y += area_dy;
+            LoadImage(&area, pic[k].data);
         }
         else if (pic[k].kind == PIC_LIST)
         {
@@ -1072,6 +1115,10 @@ int ClearImage2(RECT *rect, u_char r, u_char g, u_char b)
 
 int LoadImage(RECT *rect, u_long *p)
 {
+    if (keep_image(rect, p))
+    {
+        return 0;
+    }
     psx_draw_finish();
     if (rect->w > 0 && rect->h > 0)
     {

@@ -17,6 +17,7 @@ included here.
 - Fullscreen, borderless or in a window, in 4:3 (`pillarbox=0` in `nucleardawn.ini` stretches
   it), from the launcher, which also has the controls (keyboard, mouse buttons and XInput
   controllers).
+- A key for the map, M, which goes straight to it and back. It is "Map" in the launcher's controls.
 - Saves in `memcards`, in the format that emulators use.
 - Hor+, for screens wider than 4:3: the game shows more at the sides instead of black bars.
   The menus, the movies and the locks and other puzzles seen up close stay in 4:3.

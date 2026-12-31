@@ -78,6 +78,8 @@ PSXAPI void psx_playing(void);
 /* For each frame of the main menu: Escape twice closes the game. Whether it
  * waits for the second time. */
 PSXAPI int psx_menu_quit(void);
+/* Whether the key for the map, which the PS1's controller has no button for, was just pressed. Once for each time. */
+PSXAPI int psx_map_pressed(void);
 /* Stable geometry (exact.c): the exact position and depth of a projected
  * vertex, kept beside its packed 16-bit x, y (`word`). */
 typedef struct PsxExact
@@ -91,6 +93,7 @@ typedef struct PsxExact
 PSXAPI void psx_exact_scale(int scale);
 #define PSX_EXACT_BEHIND 32 /* added for what whatever is nearer hides, even if only by a little */
 #define PSX_EXACT_FIXED 64 /* added for what holds still, where only what lies in the plane of something nearer may be over it */
+#define PSX_EXACT_TILES 31 /* instead: a texture of squares whose last texel is given, not the one after: they are as wide in any size */
 #define PSX_EXACT_WORLD 4 /* of what is no model: the level's own units, 8 for one of depth */
 /* A projected word was stored at p, or read from it. */
 PSXAPI void psx_exact_store(const void *p, unsigned int word, const PsxExact *e);

@@ -65,9 +65,13 @@ static volatile LONG escapes;         /* psx_menu_quit */
 static int has_keys[2];               /* a player with any key or mouse button */
 static volatile unsigned playing_at;  /* when the game last said so, or 0 */
 
+#define PAD_MAP    0x10000 /* no button of the PS1's: psx_map_pressed */
+#define MAP_BLANKS 10
+static volatile LONG map_at; /* when it was pressed, or 0 */
+
 static const unsigned button_bits[ACTIONS] = {
     PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_SQUARE, PAD_CROSS, PAD_CIRCLE,
-    PAD_TRIANGLE, PAD_L1, PAD_R1, PAD_L2, PAD_R2, PAD_START, PAD_SELECT};
+    PAD_TRIANGLE, PAD_L1, PAD_R1, PAD_L2, PAD_R2, PAD_START, PAD_SELECT, PAD_MAP};
 
 static void load_binds(void)
 {
@@ -156,6 +160,14 @@ void psx_pad_wheel(int notches)
 void psx_playing(void)
 {
     playing_at = psx_vblank_count != 0 ? psx_vblank_count : 1;
+}
+
+/* One from before the game could open the map does not count. */
+int psx_map_pressed(void)
+{
+    unsigned at = (unsigned)InterlockedExchange(&map_at, 0);
+
+    return at != 0 && psx_vblank_count - at < MAP_BLANKS;
 }
 
 /* The main menu asks this each frame: Escape twice closes the game. Returns
@@ -335,6 +347,7 @@ static const struct
     {"DOWN", PAD_DOWN},     {"LEFT", PAD_LEFT},         {"L2", PAD_L2},         {"R2", PAD_R2},
     {"L1", PAD_L1},         {"R1", PAD_R1},             {"TRIANGLE", PAD_TRIANGLE}, {"CIRCLE", PAD_CIRCLE},
     {"CROSS", PAD_CROSS},   {"SQUARE", PAD_SQUARE},
+    {"MAP", PAD_MAP},
 };
 
 static unsigned scripted_buttons(int port, int *plugged)
@@ -468,6 +481,16 @@ void psx_pad_vblank(void)
         }
         b[1] = there ? 0x73 : 0x41;
         bits = bound_buttons(port) | scripted_buttons(port, &plugged);
+        if (port == 0)
+        {
+            static unsigned before;
+
+            if (bits & ~before & PAD_MAP)
+            {
+                map_at = (LONG)psx_vblank_count;
+            }
+            before = bits;
+        }
         if (!there && !plugged)
         {
             b[0] = 0xFF;

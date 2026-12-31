@@ -1808,6 +1808,12 @@ void d3d_triangle(const GpuState *st, const GpuVertex *a, const GpuVertex *b, co
                 o[k].plane = in[k]->plane;
                 o[k].ox = o[k].x;
                 o[k].oy = o[k].y;
+                if (st->whole)
+                {
+                    /* not to the very end, where the next texel begins */
+                    o[k].u += (in[k]->u & 1) * (63 / 64.0f);
+                    o[k].v += (in[k]->v & 1) * (63 / 64.0f);
+                }
             }
             depths += in[0]->es != 0;
             if (st->semi)

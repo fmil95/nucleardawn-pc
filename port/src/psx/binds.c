@@ -6,7 +6,7 @@
  *   controller1=1                      which controller that is, 0 for none
  *
  * Without a line, its default; what a line leaves out has
- * no key. A key without a name here is written as # and its code.
+ * no key, but for the map, which has its default if the file is from before it. A key without a name here is written as # and its code.
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -21,11 +21,11 @@
 #define STICK 16000 /* how far a stick goes to count as pressed */
 
 static const char *const action_keys[ACTIONS] = {"up", "down", "left", "right", "square", "cross", "circle", "triangle",
-                                                 "l1", "r1", "l2", "r2", "start", "select"};
+                                                 "l1", "r1", "l2", "r2", "start", "select", "map"};
 /* what each does is chosen on the game's own controls screen */
 static const char *const action_names[ACTIONS] = {
     "Up", "Down", "Left", "Right", "Square", "Cross", "Circle", "Triangle",
-    "L1", "R1", "L2", "R2", "Start", "Select"};
+    "L1", "R1", "L2", "R2", "Start", "Select", "Map"};
 
 static const struct
 {
@@ -54,7 +54,7 @@ static const char *const joy_names[JOY_INPUTS] = {
 static const unsigned short default_keys[ACTIONS][SLOTS] = {
     {VK_UP, 'W'}, {VK_DOWN, 'S'}, {VK_LEFT, 'A'}, {VK_RIGHT, 'D'},
     {VK_LBUTTON, 'J'}, {VK_SPACE, 'E'}, {VK_LCONTROL}, {VK_BACK, VK_RBUTTON},
-    {'Q'}, {'C'}, {VK_LSHIFT, VK_MBUTTON}, {VK_RSHIFT}, {VK_RETURN}, {VK_TAB}};
+    {'Q'}, {'C'}, {VK_LSHIFT, VK_MBUTTON}, {VK_RSHIFT}, {VK_RETURN}, {VK_TAB}, {'M'}};
 
 static const unsigned short default_joy[ACTIONS][SLOTS] = {
     {JOY_UP}, {JOY_DOWN}, {JOY_LEFT}, {JOY_RIGHT}, {JOY_X}, {JOY_A}, {JOY_B}, {JOY_Y},
@@ -152,6 +152,7 @@ void binds_default(Binds *b, int device)
 static void parse(unsigned short in[ACTIONS][SLOTS], int device, char *text)
 {
     char *part, *next;
+    int i, has_map = 0;
 
     memset(in, 0, sizeof(in[0]) * ACTIONS);
     for (part = text; part != NULL; part = next)
@@ -173,6 +174,7 @@ static void parse(unsigned short in[ACTIONS][SLOTS], int device, char *text)
         for (a = 0; a < ACTIONS && _stricmp(action_keys[a], part) != 0; a++)
         {
         }
+        has_map |= a == ACT_MAP;
         while (a < ACTIONS && names != NULL && slot < SLOTS)
         {
             char *comma = strchr(names, ',');
@@ -184,6 +186,16 @@ static void parse(unsigned short in[ACTIONS][SLOTS], int device, char *text)
             in[a][slot] = (unsigned short)input_code(device, names);
             slot += in[a][slot] != 0;
             names = comma;
+        }
+    }
+    if (!has_map && device == DEV_KEYS)
+    {
+        for (i = 0; i < ACTIONS * SLOTS && in[i / SLOTS][i % SLOTS] != default_keys[ACT_MAP][0]; i++)
+        {
+        }
+        if (i == ACTIONS * SLOTS)
+        {
+            in[ACT_MAP][0] = default_keys[ACT_MAP][0];
         }
     }
 }
@@ -312,6 +324,10 @@ int binds_save(const Binds *b, const char *ini_path)
                         between = ";";
                         n++;
                     }
+                }
+                if (n == 0 && a == ACT_MAP)
+                {
+                    fprintf(f, "%s%s:", between, action_keys[a]); /* none, and not that the file is old */
                 }
             }
             fprintf(f, "\n");

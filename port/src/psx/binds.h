@@ -5,7 +5,7 @@
 #ifndef BINDS_H
 #define BINDS_H
 
-/* what can be done: the PS1 controller's buttons */
+/* what can be done: the PS1 controller's buttons, and what the game had none for */
 enum
 {
     ACT_UP,
@@ -22,6 +22,7 @@ enum
     ACT_R2,
     ACT_START,
     ACT_SELECT,
+    ACT_MAP,
     ACTIONS
 };
 

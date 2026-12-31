@@ -21,6 +21,7 @@
  */
 #include <float.h>
 #include <math.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -634,10 +635,12 @@ static void point_in_level(double out[3], Step *s, int i)
 }
 
 /* Whether the points of p are where points of q were, even if not in the same order: the ground, whose
- * tiles are those around the camera, or a trail that gets a new end. Some of them are tried. */
+ * tiles are those around the camera, or a trail that gets a new end. Some of them are tried. Not when they all
+ * are close to the same ones of q: the side of a door at its hinge stays too, and the rest of it folds. */
 static int stands_still(const Place *p, const Place *q)
 {
     int tries = p->count < 9 ? p->count : 9, same = 0, i, j;
+    double farthest = 0;
 
     for (i = 0; i < tries; i++)
     {
@@ -646,6 +649,8 @@ static int stands_still(const Place *p, const Place *q)
         double w[3], w0[3], near_ = (4 + (fabs(at[0]) + fabs(at[1]) + fabs(at[2])) / 2048);
 
         point_in_level(w, now, n);
+        point_in_level(w0, was, q->first + n - p->first);
+        farthest = fmax(farthest, distance(w, w0));
         for (j = q->first; j < q->first + q->count; j++)
         {
             point_in_level(w0, was, j);
@@ -656,7 +661,7 @@ static int stands_still(const Place *p, const Place *q)
             }
         }
     }
-    return same * 2 > tries;
+    return same * 2 > tries && farthest > 200;
 }
 
 /* Are the points of p where those of q were in the model's own space? */
@@ -962,7 +967,30 @@ static int find_around(const Link *l, uint32_t word, int near_)
     return -1;
 }
 
-/* The points that the n corners at w are, or -1. Returns how many are none. */
+/* Of several points in the pixel of the corner at w, in the game's packet, the one it was made from: its exact place
+ * says which. -1: it has none. Those of something thin are all in the same pixels. */
+static int find_exact(const Link *l, const uint32_t *w)
+{
+    int i, first = now->task[l->task].points;
+    PsxExact e;
+
+    if (!psx_exact_load(w, *w, &e))
+    {
+        return -1;
+    }
+    for (i = word_hash[word_of(*w)]; i >= first; i = now->point[i].before)
+    {
+        const Point *p = &now->point[i];
+
+        if (i < l->end && p->word == *w && p->x == e.x && p->y == e.y)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* The points that the n corners at w are, or -1. Returns how many are none. w: in the game's packet */
 static int find_corners(const Link *l, const uint32_t *const w[], int n, int found[])
 {
     int k, several[64], sure = -1, missing = 0;
@@ -971,6 +999,16 @@ static int find_corners(const Link *l, const uint32_t *const w[], int n, int fou
     {
         several[k] = 0;
         found[k] = find_word(l, *w[k], -1, &several[k]);
+        if (several[k])
+        {
+            int i = find_exact(l, w[k]);
+
+            if (i >= 0)
+            {
+                found[k] = i;
+                several[k] = 0;
+            }
+        }
         if (found[k] >= 0 && !several[k])
         {
             sure = found[k];
@@ -1028,14 +1066,19 @@ static void box_of(const uint32_t *const w[], int n, int box[4])
     }
 }
 
-/* moves the n corners at w */
-static void move_corners(const Link *l, uint32_t *w[], int n)
+/* moves the n corners at w, a copy of the packet; made: where the packet itself is, from there */
+static void move_corners(const Link *l, uint32_t *w[], int n, ptrdiff_t made)
 {
     int k, found[64], some = 0, missing, box[4];
+    const uint32_t *own[64];
     double sx = 0, sy = 0;
 
     box_of((const uint32_t *const *)w, n, box);
-    missing = find_corners(l, (const uint32_t *const *)w, n, found);
+    for (k = 0; k < n; k++)
+    {
+        own[k] = (const uint32_t *)((const char *)w[k] + made);
+    }
+    missing = find_corners(l, own, n, found);
     for (k = 0; k < n; k++)
     {
         double x, y, dx, dy;
@@ -1148,6 +1191,7 @@ static const int sizes[4] = {0, 1, 8, 16}; /* of sprites */
 int psx_tween_prim(const void *prim, uint32_t *w, int len)
 {
     const Link *l = link_of(prim);
+    ptrdiff_t made = (const char *)prim + 4 - (const char *)w;
     int i = 0, k;
 
     if (!shown || l == NULL || l->task < 0 || l->end == now->task[l->task].points)
@@ -1169,7 +1213,7 @@ int psx_tween_prim(const void *prim, uint32_t *w, int len)
             {
                 at[n] = &w[i + 1 + n * step];
             }
-            move_corners(l, at, n);
+            move_corners(l, at, n, made);
             i += 1 + count * step - ((op & 0x10) != 0);
         }
         else if (op >= 0x40 && op < 0x60)
@@ -1183,7 +1227,7 @@ int psx_tween_prim(const void *prim, uint32_t *w, int len)
                 }
                 at[n++] = &w[k];
             }
-            move_corners(l, at, n);
+            move_corners(l, at, n, made);
             if (op & 0x08)
             {
                 return 1; /* a line of many, and nothing after it */
@@ -1267,8 +1311,8 @@ static int exact_beside(PsxExact *e, int i, uint32_t word, int half)
 /* the exact places of a polygon's corners; made: as the game has them, w: where they are drawn from */
 static void exact_corners(const Link *l, const uint32_t *const made[], uint32_t *const w[], int n, int half)
 {
-    PsxExact e[4];
-    int found[4], box[4], k, all = 1, missing, some = -1;
+    PsxExact e[4], first;
+    int found[4], box[4], k, all = 1, missing, some = -1, tiles;
 
     for (k = 0; k < n; k++)
     {
@@ -1336,10 +1380,11 @@ static void exact_corners(const Link *l, const uint32_t *const made[], uint32_t 
             e[k].z = e[0].z;
         }
     }
+    tiles = psx_exact_load(made[0], *made[0], &first) && first.scale == PSX_EXACT_TILES ? PSX_EXACT_TILES : 0;
     for (k = 0; k < n; k++)
     {
         e[k].word = *w[k];
-        e[k].scale = 0; /* the order of the game's own list is right */
+        e[k].scale = tiles; /* the order of the game's own list is right */
         e[k].ok = all;
         psx_exact_store(w[k], *w[k], &e[k]);
     }

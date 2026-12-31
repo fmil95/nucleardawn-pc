@@ -33,7 +33,8 @@ typedef struct
 static Slot others[OTHERS]; /* by address, 1 MB of consecutive words */
 static Slot *slots;
 static uint32_t image, image_size;
-static uint32_t frame = 2;
+static uint32_t frame = 3;
+static int projected; /* something was, since the last frame */
 #define ADDR_TAG(p) ((uint32_t)(size_t)(p) >> 20) /* what the slot does not say: 12 bits */
 #define ADDR_BITS   4095
 #define SCALE_BITS  (127 << 12) /* up to PSX_EXACT_FIXED + PSX_EXACT_BEHIND + 16 */
@@ -57,10 +58,13 @@ static __forceinline Slot *slot(const void *p)
     return at < image_size ? &slots[at >> 2] : &others[((uint32_t)(size_t)p >> 2) & (OTHERS - 1)];
 }
 
-/* The display switched: what was stored two frames ago is forgotten. */
+/* The display switched: what was stored three frames ago is forgotten: a message comes in the middle of a step,
+ * and what is behind it is from the one before. Not while the game shows a picture
+ * that it does not make again, as the one behind a message. */
 void psx_exact_frame(void)
 {
-    frame++;
+    frame += projected;
+    projected = 0;
 }
 
 void psx_exact_store(const void *p, uint32_t word, const PsxExact *e)
@@ -74,6 +78,7 @@ void psx_exact_store(const void *p, uint32_t word, const PsxExact *e)
     s = slot(p);
     if (e->ok && e->word == word)
     {
+        projected = 1;
         s->tag = TAG(p, frame) | (uint32_t)e->scale << 12;
         s->word = word;
         s->x = e->x;
@@ -98,7 +103,7 @@ int psx_exact_load(const void *p, uint32_t word, PsxExact *e)
     }
     s = slot(p);
     tag = s->tag & ~SCALE_BITS;
-    if (s->word == word && (tag == TAG(p, frame) || tag == TAG(p, frame - 1)))
+    if (s->word == word && (tag == TAG(p, frame) || tag == TAG(p, frame - 1) || tag == TAG(p, frame - 2)))
     {
         e->x = s->x;
         e->y = s->y;
