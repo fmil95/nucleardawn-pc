@@ -206,6 +206,13 @@ class Linker:
                 known = self.by_address[target].get(address)
                 if known is None or (known[1].section in known[0].comdat and place[1].section not in place[0].comdat):
                     self.by_address[target][address] = place
+        # A method of an overlay's class that overrides the main program's has the name of that one, and if symbols.txt
+        # does not have it (an inline one), its address too: it is not what others call there.
+        for target in OVERLAYS:
+            for address, place in list(self.by_address[target].items()):
+                theirs = self.by_address["main"].get(address)
+                if theirs and theirs[1].name != place[1].name:
+                    del self.by_address[target][address]
         self.sorted = {t: sorted(a) for t, a in self.by_address.items()}
 
     # ---- between two ways to call ---------------------------------------------
