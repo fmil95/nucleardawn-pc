@@ -7,11 +7,14 @@
  * the game's loaders are callback-driven state machines that depend on
  * that ordering. Data reads finish almost at once; ReadS/ReadN streams
  * deliver sectors at the drive's real rate (75 or 150 per second) because
- * XA audio and movies are timed by it.
+ * XA audio and movies are timed by it. Files do not wait for that, unless
+ * full_load=1: then they come at that rate too, after the time the drive
+ * took to get to them.
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -236,6 +239,7 @@ static u_char cmd_result[8];
 static volatile int streaming; /* 0, CdlReadN or CdlReadS */
 static int st_active;          /* CdRead2: video sectors go to St* */
 static int stream_lba;
+static int head_lba; /* after the last sector that was read */
 static double next_sector_time;
 static uint8_t sector[RAW_SIZE];
 static int sector_off;        /* CdGetSector read position */
@@ -276,11 +280,26 @@ void psx_cd_hurry(int on)
 
 static double sector_time(void)
 {
-    if (hurry && !(drive_mode & CdlModeRT))
+    if (hurry && !psx_opt_full_load && !(drive_mode & CdlModeRT))
     {
         return 0.00002;
     }
     return (drive_mode & CdlModeSpeed) ? 1.0 / 150.0 : 1.0 / 75.0;
+}
+
+/* How long until the first sector of a read. With full_load=1 files wait for the head to get there:
+ * half a turn of the disc, and if it is elsewhere a jump that is longer the further it goes, up to
+ * about half a second. That is an estimate of what the PS1's drive did, each of which was different. */
+#define DISC_SECTORS 333000.0
+static double seek_time(int lba)
+{
+    int away = abs(lba - head_lba);
+
+    if (!psx_opt_full_load || (drive_mode & CdlModeRT))
+    {
+        return 0.005;
+    }
+    return away < 32 ? 0.03 + away / 150.0 : 0.13 + 0.45 * sqrt(away / DISC_SECTORS);
 }
 
 /* ---- XA audio ------------------------------------------------------------ */
@@ -507,6 +526,7 @@ void psx_cd_irq(void)
             break;
         }
         read_raw(stream_lba++, sector);
+        head_lba = stream_lba;
         next_sector_time += sector_time();
         if (now - next_sector_time > 0.25)
         {
@@ -584,7 +604,7 @@ static int control(u_char com, u_char *param, u_char *result)
             da_playing = 0;
             streaming = com;
             sector_ready = 0;
-            next_sector_time = psx_time() + 0.005;
+            next_sector_time = psx_time() + seek_time(stream_lba);
             break;
         case CdlPlay:
             if (param != NULL)

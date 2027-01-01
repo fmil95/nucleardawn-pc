@@ -23,7 +23,8 @@ included here.
   "Map", "Reload" and "Target" in the launcher's controls. The inventory is on I.
 - Space skips the logos at the start: one for each press, or all of them if it is held.
 - F12 saves a screenshot in `screenshots`, next to the game.
-- The mouse turns the view while looking through an opening in a door (hold the right button).
+- The mouse turns the view while looking around, and while looking through an opening in a door (hold
+  the right button).
 - Saves in `memcards`, in the format that emulators use.
 - Hor+, for screens wider than 4:3: the game shows more at the sides instead of black bars.
   The menus, the movies and the locks and other puzzles seen up close stay in 4:3.
@@ -35,6 +36,8 @@ included here.
   halfway between every two of them. FPS Limit in the launcher goes back to 30.
 - The launcher shows bilinear scaling and filtering, antialiasing, Skip Intros and
   Level, but they cannot be chosen: the game does not have them yet.
+- Loading is almost immediate. "Full load screens" in the launcher makes it take about as long as on the
+  PlayStation: the disc is read at the speed of its drive.
 
 Two parts of the PlayStation are still emulated, each behind an interface of its own, to be
 replaced: the sound chip (`port/src/psx/spu.h`) and the memory card (`port/src/psx/card.c`).

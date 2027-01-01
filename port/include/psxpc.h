@@ -88,6 +88,8 @@ PSXAPI int psx_target_held(void);
 PSXAPI int psx_skip_pressed(void);
 /* How far the mouse went since the last call, in its own steps. Returns whether it did. */
 PSXAPI int psx_mouse_moved(int *dx, int *dy);
+/* full_load=1: the disc is as slow as the PS1's, so loading takes as long. */
+PSXAPI int psx_full_load(void);
 /* Stable geometry (exact.c): the exact position and depth of a projected
  * vertex, kept beside its packed 16-bit x, y (`word`). */
 typedef struct PsxExact

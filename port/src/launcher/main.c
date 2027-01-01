@@ -12,6 +12,7 @@
  *   scale=0 (auto) | 1..8: the hardware renderer's internal resolution
  *   fps_limit=30 | 60: with 60, a picture between every two of the game's own
  *   stable_geometry=0 | 1: exact vertices and textures in perspective, with the hardware renderer
+ *   full_load=0 | 1: loading takes as long as on the PS1
  * and those of the controls (controls.c, ../psx/binds.c).
  *
  * Shown but not to be chosen, since the game cannot do them yet (platform.c):
@@ -55,6 +56,7 @@ enum
     ID_JOYSTICK,
     ID_SKIP,
     ID_LEVEL,
+    ID_FULL_LOAD,
     ID_UPDATE,
     ID_PLAY
 };
@@ -94,7 +96,7 @@ static char exe_dir[MAX_PATH];
 
 static HWND display_box, resolution_box, fps_box, renderer_box, scale_box;
 static HWND dither_check, vsync_check, stable_check;
-static HWND skip_box, level_box;
+static HWND skip_box, level_box, full_load_check;
 static HWND version_text, update_button, play_button;
 static int starting; /* the game was started and its window is not there yet */
 static int updating; /* 1: looking for an update, 2: installing it */
@@ -219,7 +221,7 @@ static int ini_save(const char *disc, const char *display, const char *resolutio
                 strncmp(line, "renderer=", 9) == 0 || strncmp(line, "scale=", 6) == 0 ||
                 strncmp(line, "dither=", 7) == 0 ||
                 strncmp(line, "vsync=", 6) == 0 || strncmp(line, "stable_geometry=", 16) == 0 ||
-                strncmp(line, "fps_limit=", 10) == 0)
+                strncmp(line, "fps_limit=", 10) == 0 || strncmp(line, "full_load=", 10) == 0)
             {
                 continue;
             }
@@ -247,10 +249,10 @@ static int ini_save(const char *disc, const char *display, const char *resolutio
     {
         fprintf(f, "disc=%s\n", disc);
     }
-    fprintf(f, "display=%s\nresolution=%s\nrenderer=%s\nscale=%s\ndither=%d\nvsync=%d\nstable_geometry=%d\nfps_limit=%s\n",
+    fprintf(f, "display=%s\nresolution=%s\nrenderer=%s\nscale=%s\ndither=%d\nvsync=%d\nstable_geometry=%d\nfps_limit=%s\nfull_load=%d\n",
             display,
             resolution, renderer, scale_key, checked(dither_check), checked(vsync_check), checked(stable_check),
-            fps_keys[SendMessageA(fps_box, CB_GETCURSEL, 0, 0) == 1]);
+            fps_keys[SendMessageA(fps_box, CB_GETCURSEL, 0, 0) == 1], checked(full_load_check));
     fclose(f);
     return 1;
 }
@@ -386,6 +388,8 @@ static void fill_controls(void)
 
     fill_box(skip_box, skip_names, skip_keys, 1, "", "0");
     fill_box(level_box, level_names, level_keys, 1, "", "0");
+    ini_get("full_load", value, sizeof(value));
+    SendMessageA(full_load_check, BM_SETCHECK, atoi(value) != 0 ? BST_CHECKED : BST_UNCHECKED, 0); /* default: off */
     update_enabled();
 }
 
@@ -604,7 +608,7 @@ static HWND add(HWND parent, const char *cls, const char *text, DWORD style, int
 }
 
 #define WIDTH   500
-#define HEIGHT  540
+#define HEIGHT  568
 #define GROUP_W (WIDTH - 24)
 
 static void create_controls(HWND hwnd)
@@ -643,7 +647,7 @@ static void create_controls(HWND hwnd)
     vsync_check = add(hwnd, "BUTTON", "VSync", BS_AUTOCHECKBOX | WS_TABSTOP, 190, y + 2, 100, 20, ID_VSYNC);
     dither_check = add(hwnd, "BUTTON", "Dithering", BS_AUTOCHECKBOX | WS_TABSTOP, 356, y + 2, 100, 20, ID_DITHER);
 
-    add(hwnd, "BUTTON", "Game", BS_GROUPBOX, 12, 360, GROUP_W, 128, 0);
+    add(hwnd, "BUTTON", "Game", BS_GROUPBOX, 12, 360, GROUP_W, 156, 0);
     add(hwnd, "STATIC", "Controls", SS_LEFT, lx, 390, 90, 20, 0);
     add(hwnd, "BUTTON", "Keyboard and Mouse", BS_PUSHBUTTON | WS_TABSTOP, cx, 385, 174, 25, ID_KEYS);
     add(hwnd, "BUTTON", "Joystick", BS_PUSHBUTTON | WS_TABSTOP, cx + 182, 385, 174, 25, ID_JOYSTICK);
@@ -651,10 +655,11 @@ static void create_controls(HWND hwnd)
     skip_box = add(hwnd, "COMBOBOX", "", combo, cx, 420, cw, 200, ID_SKIP);
     add(hwnd, "STATIC", "Level", SS_LEFT, lx, 458, 90, 20, 0);
     level_box = add(hwnd, "COMBOBOX", "", combo, cx, 454, cw, 340, ID_LEVEL);
+    full_load_check = add(hwnd, "BUTTON", "Full load screens", BS_AUTOCHECKBOX | WS_TABSTOP, lx, 488, 200, 20, ID_FULL_LOAD);
 
-    version_text = add(hwnd, "STATIC", PORT_VERSION, SS_LEFT | SS_NOPREFIX, 14, 510, 200, 18, 0);
-    update_button = add(hwnd, "BUTTON", "Update", BS_PUSHBUTTON | WS_TABSTOP, WIDTH - 200, 500, 90, 28, ID_UPDATE);
-    play_button = add(hwnd, "BUTTON", "Play", BS_DEFPUSHBUTTON | WS_TABSTOP, WIDTH - 102, 500, 90, 28, ID_PLAY);
+    version_text = add(hwnd, "STATIC", PORT_VERSION, SS_LEFT | SS_NOPREFIX, 14, 538, 200, 18, 0);
+    update_button = add(hwnd, "BUTTON", "Update", BS_PUSHBUTTON | WS_TABSTOP, WIDTH - 200, 528, 90, 28, ID_UPDATE);
+    play_button = add(hwnd, "BUTTON", "Play", BS_DEFPUSHBUTTON | WS_TABSTOP, WIDTH - 102, 528, 90, 28, ID_PLAY);
     fill_controls();
 }
 

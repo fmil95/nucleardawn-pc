@@ -141,6 +141,7 @@ int psx_vram_ymask = 511;
 int psx_opt_pillarbox = 1; /* pillarbox=0 stretches the picture */
 int psx_opt_dither = 0;
 int psx_opt_vsync = 1;
+int psx_opt_full_load;
 int psx_opt_bilinear = 1;
 int psx_opt_filter = 1;
 int psx_opt_antialias = 8;
@@ -249,6 +250,10 @@ static void load_config(int argc, char **argv)
             if (strncmp(line, "vsync=", 6) == 0)
             {
                 psx_opt_vsync = atoi(line + 6) != 0;
+            }
+            if (strncmp(line, "full_load=", 10) == 0)
+            {
+                psx_opt_full_load = atoi(line + 10) != 0;
             }
             if (strncmp(line, "scaling=", 8) == 0)
             {
@@ -559,6 +564,11 @@ static void leave_fullscreen(HWND hwnd)
         ChangeDisplaySettingsExA(NULL, NULL, NULL, 0, NULL);
         display_changed = 0;
     }
+}
+
+int psx_full_load(void)
+{
+    return psx_opt_full_load;
 }
 
 /* ---- the mouse, to look around ---- */

@@ -69,6 +69,7 @@ void psx_cd_irq(void);
 int psx_ds_waiting(void);     /* libds.c: a function has still to be called */
 int psx_ds_irq_pending(void); /* libds.c, delivered with cd.c's */
 void psx_ds_irq(void);
+extern int psx_opt_full_load; /* full_load=: 1 loads at the PS1's pace */
 void psx_cd_hurry(int on); /* cd.c: files come as fast as they can be read, not at the drive's pace */
 int psx_gpu_irq_pending(void);
 void psx_gpu_irq(void);
