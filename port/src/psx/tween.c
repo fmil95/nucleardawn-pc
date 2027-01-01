@@ -806,6 +806,16 @@ static void look_up(Place *p)
     {
         q = nearest;
     }
+    if (q == NULL && t->count == 1 && b->count == 1 && invert(inv, p->m))
+    {
+        /* another model in the place of the one before, as a head that blinks: if it has the same shape, it moves on */
+        const Place *r = &was->place[b->first];
+
+        if (r->model != NULL && r->count == p->count && same_shape(p, r, inv))
+        {
+            q = r;
+        }
+    }
     if (q == NULL)
     {
         just_come(p);
