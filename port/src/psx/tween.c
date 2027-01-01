@@ -1392,7 +1392,7 @@ static void exact_corners(const Link *l, const uint32_t *const made[], uint32_t 
             e[k].z = e[0].z;
         }
     }
-    tiles = psx_exact_load(made[0], *made[0], &first) && first.scale == PSX_EXACT_TILES ? PSX_EXACT_TILES : 0;
+    tiles = psx_exact_load(made[0], *made[0], &first) && (first.scale == PSX_EXACT_TILES || first.scale == PSX_EXACT_BODY) ? first.scale : 0;
     for (k = 0; k < n; k++)
     {
         e[k].word = *w[k];

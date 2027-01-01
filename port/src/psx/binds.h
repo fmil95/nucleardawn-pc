@@ -24,6 +24,7 @@ enum
     ACT_SELECT,
     ACT_MAP,
     ACT_RELOAD,
+    ACT_TARGET,
     ACTIONS
 };
 

@@ -279,6 +279,10 @@ static int cmd_polygon(const uint32_t *w)
         trace_count(s.exact ? TR_EXACT : TR_ROUNDED, 1);
     }
     fixed = s.exact && (at[0].scale & PSX_EXACT_FIXED) && v[0].es > 0;
+    if (quad && s.exact && at[0].scale == PSX_EXACT_BODY && render_quad(&s, v))
+    {
+        return k;
+    }
     if (s.exact || poly_ok(&own[0], &own[1], &own[2]))
     {
         if (fixed)

@@ -1838,6 +1838,173 @@ void d3d_triangle(const GpuState *st, const GpuVertex *a, const GpuVertex *b, co
     give_lock();
 }
 
+/* ---- the quads of a body ---- */
+
+/* The corner's place after the quad's edges moved out as grow() does it; in, out: the corners before and after it. */
+static void grow_corner(const GpuVertex *v, const GpuVertex *in, const GpuVertex *out, float side, float to[2])
+{
+    float px = v->ey - in->ey, py = in->ex - v->ex, nx = out->ey - v->ey, ny = v->ex - out->ex;
+    float pl = sqrtf(px * px + py * py), nl = sqrtf(nx * nx + ny * ny), by, d;
+
+    to[0] = v->ex;
+    to[1] = v->ey;
+    if (pl < 1e-6f || nl < 1e-6f)
+    {
+        return;
+    }
+    px *= side / pl;
+    py *= side / pl;
+    nx *= side / nl;
+    ny *= side / nl;
+    by = GROW_UNIT / v->ez;
+    by = by < 0.5f / scale ? 0.5f / scale : by > GROW_MAX ? GROW_MAX : by;
+    d = 1 + px * nx + py * ny;
+    by /= d < 1 ? 1 : d;
+    to[0] += (px + nx) * by;
+    to[1] += (py + ny) * by;
+}
+
+/*
+ * An arm or a leg gets thinner along a quad, but its texture does not. As two triangles each has its
+ * own slope of the texture, which bends where they meet: on the PS1 nobody could see it. Here such a
+ * quad is drawn as a grid of smaller ones, between which the texture goes evenly. The edges stay where
+ * they were, and so does the texture on them. Returns 0 if the two triangles do as well.
+ */
+#define SPLIT_MAX 6
+int d3d_quad(const GpuState *st, const GpuVertex v[4])
+{
+    static const int round_[4] = {0, 1, 3, 2}; /* the corners, one after the other */
+    typedef struct
+    {
+        float x, y, z, u, v, r, g, b;
+    } Spot;
+    Spot spot[SPLIT_MAX + 1][SPLIT_MAX + 1];
+    float at[4][2], h[4][3], mid[2], all[2], off, side = 0;
+    int pass[2], blend[2], i, j, k, n, u0 = 255, v0 = 255, u1 = 0, v1 = 0;
+    float fx0 = 1e9f, fy0 = 1e9f, fx1 = -1e9f, fy1 = -1e9f;
+    int x0, y0, x1, y1;
+    uint32_t w[3];
+    Vtx *o;
+
+    if (!st->exact || !st->textured || st->semi || st->whole || st->scroll_h)
+    {
+        return 0;
+    }
+    for (i = 0; i < 4; i++)
+    {
+        const GpuVertex *a = &v[round_[i]], *b = &v[round_[(i + 1) & 3]], *c = &v[round_[(i + 2) & 3]];
+        float turn = (b->ex - a->ex) * (c->ey - b->ey) - (b->ey - a->ey) * (c->ex - b->ex);
+
+        if (v[i].ez < 1 || turn == 0 || (i > 0 && (turn > 0) != (side > 0)))
+        {
+            return 0; /* folded, or seen from its edge */
+        }
+        side = turn > 0 ? 1.0f : -1.0f;
+    }
+    /* how far what is in the middle of the texture is from the middle of the line that the triangles share */
+    mid[0] = (v[1].ex * v[1].ez + v[2].ex * v[2].ez) / (v[1].ez + v[2].ez);
+    mid[1] = (v[1].ey * v[1].ez + v[2].ey * v[2].ez) / (v[1].ez + v[2].ez);
+    off = v[0].ez + v[1].ez + v[2].ez + v[3].ez;
+    for (k = 0; k < 2; k++)
+    {
+        all[k] = 0;
+        for (i = 0; i < 4; i++)
+        {
+            all[k] += (k ? v[i].ey : v[i].ex) * v[i].ez / off;
+        }
+    }
+    off = (fabsf(all[0] - mid[0]) + fabsf(all[1] - mid[1])) * scale;
+    if (off < 0.5f)
+    {
+        return 0;
+    }
+    n = off < 3 ? 2 : off < 12 ? 4 : SPLIT_MAX;
+    for (i = 0; i < 4; i++)
+    {
+        int c = round_[i];
+
+        grow_corner(&v[c], &v[round_[(i + 3) & 3]], &v[round_[(i + 1) & 3]], side, at[c]);
+        h[c][0] = at[c][0] * v[c].ez;
+        h[c][1] = at[c][1] * v[c].ez;
+        h[c][2] = v[c].ez;
+        fx0 = min(fx0, at[c][0]);
+        fx1 = max(fx1, at[c][0]);
+        fy0 = min(fy0, at[c][1]);
+        fy1 = max(fy1, at[c][1]);
+        u0 = min(u0, v[c].u);
+        u1 = max(u1, v[c].u);
+        v0 = min(v0, v[c].v);
+        v1 = max(v1, v[c].v);
+    }
+    x0 = (int)max(fx0, 0);
+    y0 = (int)max(fy0, 0);
+    x1 = (int)min(fx1, 1023);
+    y1 = (int)min(fy1, psx_vram_h - 1);
+    if (fx1 < 0 || fy1 < 0 || !clip_box(st, &x0, &y0, &x1, &y1))
+    {
+        return 1;
+    }
+    for (i = 0; i <= n; i++)
+    {
+        for (j = 0; j <= n; j++)
+        {
+            float s = (float)j / n, t = (float)i / n, q[4], p[3] = {0, 0, 0};
+            Spot *d = &spot[i][j];
+
+            q[0] = (1 - s) * (1 - t);
+            q[1] = s * (1 - t);
+            q[2] = (1 - s) * t;
+            q[3] = s * t;
+            memset(d, 0, sizeof(*d));
+            for (k = 0; k < 4; k++)
+            {
+                const GpuVertex *col = &v[st->gouraud ? k : 0];
+
+                p[0] += h[k][0] * q[k];
+                p[1] += h[k][1] * q[k];
+                p[2] += h[k][2] * q[k];
+                d->u += v[k].u * q[k];
+                d->v += v[k].v * q[k];
+                d->r += col->r * q[k];
+                d->g += col->g * q[k];
+                d->b += col->b * q[k];
+            }
+            d->x = p[0] / p[2];
+            d->y = p[1] / p[2];
+            d->z = p[2];
+        }
+    }
+    take_lock();
+    need_texels(st, u0, u1, v0, v1);
+    mark_dirty(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+    passes(st, pass, blend);
+    o = alloc(st, blend[0], n * n * 6);
+    words(st, pass[0], w);
+    set_limits(st, o, n * n * 6, u0, v0, u1, v1);
+    for (i = 0; i < n; i++)
+    {
+        for (j = 0; j < n; j++)
+        {
+            static const int corner[6][2] = {{0, 0}, {0, 1}, {1, 0}, {0, 1}, {1, 0}, {1, 1}};
+
+            for (k = 0; k < 6; k++, o++)
+            {
+                const Spot *d = &spot[i + corner[k][0]][j + corner[k][1]];
+
+                put(o, w, d->x, d->y, &v[0], d->u, d->v);
+                o->z = d->z;
+                o->r = d->r;
+                o->g = d->g;
+                o->b = d->b;
+                o->unit = v[0].es;
+            }
+        }
+    }
+    depths += v[0].es != 0;
+    give_lock();
+    return 1;
+}
+
 static void quad(const GpuState *st, int blend, int pass, float x0, float y0, float x1, float y1, const GpuVertex *col,
                  float u0, float v0, float u1, float v1)
 {
@@ -2334,19 +2501,61 @@ static void save_back(void)
     }
 }
 
+/* F12: the part of the window's picture with the game in it, to shot.c. */
+static void take_shot(int x, int y, int w, int h)
+{
+    ID3D11Texture2D *back = NULL, *copy = NULL;
+    D3D11_TEXTURE2D_DESC d;
+    D3D11_MAPPED_SUBRESOURCE m;
+    HRESULT hr = IDXGISwapChain1_GetBuffer(swap, 0, &IID_ID3D11Texture2D, (void **)&back);
+
+    if (SUCCEEDED(hr))
+    {
+        ID3D11Texture2D_GetDesc(back, &d);
+        d.Usage = D3D11_USAGE_STAGING;
+        d.BindFlags = 0;
+        d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        d.MiscFlags = 0;
+        hr = ID3D11Device_CreateTexture2D(dev, &d, NULL, &copy);
+    }
+    if (SUCCEEDED(hr))
+    {
+        ID3D11DeviceContext_CopyResource(ctx, (ID3D11Resource *)copy, (ID3D11Resource *)back);
+        hr = ID3D11DeviceContext_Map(ctx, (ID3D11Resource *)copy, 0, D3D11_MAP_READ, 0, &m);
+    }
+    if (SUCCEEDED(hr))
+    {
+        psx_shot_take((const uint8_t *)m.pData + y * m.RowPitch + x * 4, m.RowPitch, w, h);
+        ID3D11DeviceContext_Unmap(ctx, (ID3D11Resource *)copy, 0);
+    }
+    else
+    {
+        psx_log("d3d11: no screenshot (0x%08lx)\n", (unsigned long)hr);
+        psx_shot_take(NULL, 0, 0, 0); /* no more tries */
+    }
+    if (copy != NULL)
+    {
+        ID3D11Texture2D_Release(copy);
+    }
+    if (back != NULL)
+    {
+        ID3D11Texture2D_Release(back);
+    }
+}
+
 void d3d_present(void *window, int on, int x, int y, int w, int h, int rgb24)
 {
     static const float black[4] = {0, 0, 0, 1};
     HWND hwnd = (HWND)window;
     RECT rc;
-    int cw, ch;
+    int cw, ch, vx = 0, vy = 0, vw, vh;
 
     if (!GetClientRect(hwnd, &rc) || rc.right <= 0 || rc.bottom <= 0)
     {
         return; /* minimised */
     }
-    cw = rc.right;
-    ch = rc.bottom;
+    vw = cw = rc.right;
+    vh = ch = rc.bottom;
     if (swap != NULL && swap_hwnd == hwnd && swap_room != NULL && psx_opt_vsync)
     {
         static int late;
@@ -2388,7 +2597,6 @@ void d3d_present(void *window, int on, int x, int y, int w, int h, int rgb24)
     ID3D11DeviceContext_ClearRenderTargetView(ctx, back_rtv, black);
     if (on && w > 0 && h > 0)
     {
-        int vx, vy, vw, vh;
         ID3D11ShaderResourceView *srv = whole_vram();
         D3D11_RECT sc;
         Consts c;
@@ -2413,6 +2621,10 @@ void d3d_present(void *window, int on, int x, int y, int w, int h, int rgb24)
         run_pass(ps_present, &sc);
     }
     save_back();
+    if (psx_shot_asked())
+    {
+        take_shot(vx, vy, vw, vh);
+    }
     IDXGISwapChain1_Present(swap, psx_opt_vsync ? 1 : 0, 0);
     LeaveCriticalSection(&lock);
 }

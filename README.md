@@ -18,14 +18,18 @@ included here.
   it), from the launcher, which also has the controls (keyboard, mouse buttons and XInput
   controllers).
 - Keys that the PlayStation did not have: M goes straight to the map and back, and R reloads the
-  weapon in hand from the ammunition that is carried. They are "Map" and "Reload" in the launcher's
-  controls. The inventory is on I.
+  weapon in hand from the ammunition that is carried. The middle mouse button turns to the nearest
+  enemy in sight and stays on them while it is held; pressed again, it goes to the next one. They are
+  "Map", "Reload" and "Target" in the launcher's controls. The inventory is on I.
+- Space skips the logos at the start: one for each press, or all of them if it is held.
+- F12 saves a screenshot in `screenshots`, next to the game.
 - The mouse turns the view while looking through an opening in a door (hold the right button).
 - Saves in `memcards`, in the format that emulators use.
 - Hor+, for screens wider than 4:3: the game shows more at the sides instead of black bars.
   The menus, the movies and the locks and other puzzles seen up close stay in 4:3.
 - Stable 3D, with Direct3D 11: models do not shake and textures do not bend, as the corners of
-  the polygons keep the fraction of a pixel and the depth that the PlayStation dropped. The far
+  the polygons keep the fraction of a pixel and the depth that the PlayStation dropped. Where the
+  parts of a body overlap, as at the knees, the nearest one is seen. The far
   scenery outdoors, which the game places by itself, still moves by whole pixels.
 - 60 FPS: the game still counts 30 steps a second, so its speed is the same, and a picture is drawn
   halfway between every two of them. FPS Limit in the launcher goes back to 30.

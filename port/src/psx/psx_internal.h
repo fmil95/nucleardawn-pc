@@ -93,6 +93,12 @@ void psx_cd_reset(void);
 void psx_gpu_reset(void);
 void psx_mdec_reset(void);
 
+/* shot.c: screenshots (F12) */
+void psx_shot_ask(void);
+int psx_shot_asked(void); /* the next picture shown is wanted */
+void psx_shot_take(const void *pixels, int pitch, int w, int h); /* XRGB, copied; pitch in bytes */
+void psx_shot_finish(void); /* waits for what is being written, before the end */
+
 /* ---- render (render.c picks render_soft.c or render_d3d11.c) ---------- */
 /* The renderer receives decoded GPU work in VRAM coordinates; everything
  * above it (primitive decoding, environments, ordering tables) is shared by
@@ -160,6 +166,7 @@ int render_is_hardware(void);
 void render_list(int on); /* around the drawing of a list of primitives */
 void render_fill(int x, int y, int w, int h, uint16_t color);
 void render_triangle(const GpuState *st, const GpuVertex *v0, const GpuVertex *v1, const GpuVertex *v2);
+int render_quad(const GpuState *st, const GpuVertex v[4]); /* of a body; 0: as two triangles */
 void render_rect(const GpuState *st, int x, int y, int w, int h, const GpuVertex *c);
 void render_line(const GpuState *st, const GpuVertex *v0, const GpuVertex *v1);
 /* VRAM transfers (LoadImage, StoreImage, MoveImage); coordinates wrap */
@@ -188,6 +195,7 @@ int d3d_init(int scale);
 void d3d_list(int on); /* the game thread draws a list of primitives */
 void d3d_fill(int x, int y, int w, int h, uint16_t color);
 void d3d_triangle(const GpuState *st, const GpuVertex *v0, const GpuVertex *v1, const GpuVertex *v2);
+int d3d_quad(const GpuState *st, const GpuVertex v[4]);
 void d3d_rect(const GpuState *st, int x, int y, int w, int h, const GpuVertex *c);
 void d3d_line(const GpuState *st, const GpuVertex *v0, const GpuVertex *v1);
 void d3d_load(int x, int y, int w, int h, const uint16_t *src);

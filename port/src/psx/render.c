@@ -51,6 +51,17 @@ void render_triangle(const GpuState *st, const GpuVertex *v0, const GpuVertex *v
         soft_triangle(st, v0, v1, v2);
 }
 
+int render_quad(const GpuState *st, const GpuVertex v[4])
+{
+    if (!hw || !d3d_quad(st, v))
+    {
+        return 0;
+    }
+    if (psx_trace_on)
+        trace_count(TR_TRI, 2);
+    return 1;
+}
+
 void render_rect(const GpuState *st, int x, int y, int w, int h, const GpuVertex *c)
 {
     if (psx_trace_on)

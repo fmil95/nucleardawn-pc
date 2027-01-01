@@ -19,6 +19,7 @@ extern void nd_screen_changed(void); /* decomp: draw_screen.cpp */
 int nd_side;      /* pixels more at each side in a stage, 0: no Hor+ */
 int nd_wide;      /* the wide pictures are the ones in use */
 int nd_turning;
+int nd_logo;
 int nd_movie;
 int nd_seen_more; /* pixels around the picture that are drawn too, with 60 FPS */
 int nd_wide_next; /* the next Screen is over the game: as wide as it */

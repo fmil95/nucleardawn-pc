@@ -67,12 +67,14 @@ static volatile unsigned playing_at;  /* when the game last said so, or 0 */
 
 #define PAD_MAP    0x10000 /* no button of the PS1's: psx_map_pressed */
 #define PAD_RELOAD 0x20000 /* nor this: psx_reload_pressed */
+#define PAD_TARGET 0x40000 /* nor this: psx_target_held */
 #define MAP_BLANKS 10
-static volatile LONG map_at, reload_at; /* when they were pressed, or 0 */
+static volatile LONG map_at, reload_at, target_at, skip_at; /* when they were pressed, or 0 */
+static volatile int target_held, skip_held;
 
 static const unsigned button_bits[ACTIONS] = {
     PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_SQUARE, PAD_CROSS, PAD_CIRCLE,
-    PAD_TRIANGLE, PAD_L1, PAD_R1, PAD_L2, PAD_R2, PAD_START, PAD_SELECT, PAD_MAP, PAD_RELOAD};
+    PAD_TRIANGLE, PAD_L1, PAD_R1, PAD_L2, PAD_R2, PAD_START, PAD_SELECT, PAD_MAP, PAD_RELOAD, PAD_TARGET};
 
 static void load_binds(void)
 {
@@ -176,6 +178,22 @@ int psx_reload_pressed(void)
     unsigned at = (unsigned)InterlockedExchange(&reload_at, 0);
 
     return at != 0 && psx_vblank_count - at < MAP_BLANKS;
+}
+
+/* 0: it is not held, 1: it is, 2: it was just pressed */
+int psx_target_held(void)
+{
+    unsigned at = (unsigned)InterlockedExchange(&target_at, 0);
+
+    return at != 0 && psx_vblank_count - at < MAP_BLANKS ? 2 : target_held;
+}
+
+/* Space, whatever it does in the game, or what is Cross or Start there */
+int psx_skip_pressed(void)
+{
+    unsigned at = (unsigned)InterlockedExchange(&skip_at, 0);
+
+    return skip_held || (at != 0 && psx_vblank_count - at < MAP_BLANKS);
 }
 
 /* The main menu asks this each frame: Escape twice closes the game. Returns
@@ -355,7 +373,7 @@ static const struct
     {"DOWN", PAD_DOWN},     {"LEFT", PAD_LEFT},         {"L2", PAD_L2},         {"R2", PAD_R2},
     {"L1", PAD_L1},         {"R1", PAD_R1},             {"TRIANGLE", PAD_TRIANGLE}, {"CIRCLE", PAD_CIRCLE},
     {"CROSS", PAD_CROSS},   {"SQUARE", PAD_SQUARE},
-    {"MAP", PAD_MAP},       {"RELOAD", PAD_RELOAD},
+    {"MAP", PAD_MAP},       {"RELOAD", PAD_RELOAD},     {"TARGET", PAD_TARGET},
 };
 
 static unsigned scripted_buttons(int port, int *plugged)
@@ -500,6 +518,23 @@ void psx_pad_vblank(void)
             if (bits & ~before & PAD_RELOAD)
             {
                 reload_at = (LONG)psx_vblank_count;
+            }
+            if (bits & ~before & PAD_TARGET)
+            {
+                target_at = (LONG)psx_vblank_count;
+            }
+            target_held = (bits & PAD_TARGET) != 0;
+            if (held[VK_SPACE] || (bits & (PAD_CROSS | PAD_START)))
+            {
+                if (!skip_held)
+                {
+                    skip_at = (LONG)psx_vblank_count;
+                }
+                skip_held = 1;
+            }
+            else
+            {
+                skip_held = 0;
             }
             before = bits;
         }

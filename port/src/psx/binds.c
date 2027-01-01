@@ -6,7 +6,7 @@
  *   controller1=1                      which controller that is, 0 for none
  *
  * Without a line, its default; what a line leaves out has
- * no key, but for the map and reload, which have their default if the file is from before them. A key without a name here is written as # and its code.
+ * no key, but for the map, reload and target, which have their default if the file is from before them. A key without a name here is written as # and its code.
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -21,11 +21,11 @@
 #define STICK 16000 /* how far a stick goes to count as pressed */
 
 static const char *const action_keys[ACTIONS] = {"up", "down", "left", "right", "square", "cross", "circle", "triangle",
-                                                 "l1", "r1", "l2", "r2", "start", "select", "map", "reload"};
+                                                 "l1", "r1", "l2", "r2", "start", "select", "map", "reload", "target"};
 /* what each does is chosen on the game's own controls screen */
 static const char *const action_names[ACTIONS] = {
     "Up", "Down", "Left", "Right", "Square", "Cross", "Circle", "Triangle",
-    "L1", "R1", "L2", "R2", "Start", "Select", "Map", "Reload"};
+    "L1", "R1", "L2", "R2", "Start", "Select", "Map", "Reload", "Target"};
 
 static const struct
 {
@@ -54,7 +54,7 @@ static const char *const joy_names[JOY_INPUTS] = {
 static const unsigned short default_keys[ACTIONS][SLOTS] = {
     {VK_UP, 'W'}, {VK_DOWN, 'S'}, {VK_LEFT, 'A'}, {VK_RIGHT, 'D'},
     {VK_LBUTTON, 'J'}, {VK_SPACE, 'E'}, {VK_LCONTROL}, {VK_BACK, VK_RBUTTON},
-    {'Q'}, {'C'}, {VK_LSHIFT, VK_MBUTTON}, {VK_RSHIFT}, {'I'}, {VK_TAB}, {'M'}, {'R'}};
+    {'Q'}, {'C'}, {VK_LSHIFT}, {VK_RSHIFT}, {'I'}, {VK_TAB}, {'M'}, {'R'}, {VK_MBUTTON}};
 
 static const unsigned short default_joy[ACTIONS][SLOTS] = {
     {JOY_UP}, {JOY_DOWN}, {JOY_LEFT}, {JOY_RIGHT}, {JOY_X}, {JOY_A}, {JOY_B}, {JOY_Y},
@@ -190,6 +190,10 @@ static void parse(unsigned short in[ACTIONS][SLOTS], int device, char *text)
             slot += in[a][slot] != 0;
             names = comma;
         }
+    }
+    if (device == DEV_KEYS && !has[ACT_TARGET] && in[ACT_L2][0] == VK_LSHIFT && in[ACT_L2][1] == VK_MBUTTON)
+    {
+        in[ACT_L2][1] = 0; /* the default before there was something to target with */
     }
     for (n = ACT_MAP; n < ACTIONS && device == DEV_KEYS; n++)
     {

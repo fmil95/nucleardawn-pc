@@ -79,6 +79,7 @@ extern "C" {
 #endif
 extern int nd_side, nd_wide, nd_wide_next, nd_seen_more;
 extern int nd_turning; /* the main menu's picture was drawn, which turns: it has 60 pictures a second too */
+extern int nd_logo; /* the movie is the one at the start, which more keys skip */
 extern int nd_movie; /* a movie is on, which draws in the PS1's buffers by itself */
 void nd_wide_start(void);
 void nd_wide_set(int on);

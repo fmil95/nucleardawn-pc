@@ -82,6 +82,10 @@ PSXAPI int psx_menu_quit(void);
 PSXAPI int psx_map_pressed(void);
 /* The same for the key that reloads the weapon. */
 PSXAPI int psx_reload_pressed(void);
+/* The one that turns to an enemy. 0: it is not held, 1: it is, 2: it was just pressed. */
+PSXAPI int psx_target_held(void);
+/* Whether a key that skips the logos at the start is held, or was just pressed. */
+PSXAPI int psx_skip_pressed(void);
 /* How far the mouse went since the last call, in its own steps. Returns whether it did. */
 PSXAPI int psx_mouse_moved(int *dx, int *dy);
 /* Stable geometry (exact.c): the exact position and depth of a projected
@@ -98,6 +102,7 @@ PSXAPI void psx_exact_scale(int scale);
 #define PSX_EXACT_BEHIND 32 /* added for what whatever is nearer hides, even if only by a little */
 #define PSX_EXACT_FIXED 64 /* added for what holds still, where only what lies in the plane of something nearer may be over it */
 #define PSX_EXACT_TILES 31 /* instead: a texture of squares whose last texel is given, not the one after: they are as wide in any size */
+#define PSX_EXACT_BODY (PSX_EXACT_BEHIND + 1) /* somebody's: the nearest of it is seen, and its quads do not bend */
 #define PSX_EXACT_WORLD 4 /* of what is no model: the level's own units, 8 for one of depth */
 /* A projected word was stored at p, or read from it. */
 PSXAPI void psx_exact_store(const void *p, unsigned int word, const PsxExact *e);
